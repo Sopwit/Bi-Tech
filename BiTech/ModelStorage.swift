@@ -51,6 +51,12 @@ actor ModelStorage {
         return try InferenceEngine.generateAnswer(modelURL: url, query: query, evidence: evidence)
     }
 
+    func generateOpenAnswer(query: String, context: [Article] = []) throws -> String? {
+        let url = try directory().appendingPathComponent("active.gguf")
+        guard FileManager.default.fileExists(atPath: url.path) else { throw SelectionError.missingModel }
+        return try InferenceEngine.generateOpenAnswer(modelURL: url, query: query, context: context)
+    }
+
     func remove() throws {
         let url = try directory().appendingPathComponent("active.gguf")
         if FileManager.default.fileExists(atPath: url.path) {
