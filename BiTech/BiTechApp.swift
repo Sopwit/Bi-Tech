@@ -672,13 +672,9 @@ struct LibraryView: View {
                                 ArticleDetailView(article: article)
                             } label: {
                                 HStack(alignment: .center, spacing: 10) {
-                                    if let thumb = LibraryImageStore.image(for: article.title) {
-                                        Image(uiImage: thumb)
-                                            .resizable()
-                                            .scaledToFill()
+                                    if LibraryImageStore.entry(for: article.title) != nil {
+                                        LibraryAsyncImage(title: article.title, height: 44, cornerRadius: 8)
                                             .frame(width: 44, height: 44)
-                                            .clipped()
-                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     } else if article.isSourceDirectory {
                                         Image(systemName: "building.columns")
                                             .font(.subheadline)
@@ -767,10 +763,13 @@ private struct CategoryFilterMenu: View {
 }
 
 private enum LibraryImageStore {
-    struct Entry: Decodable {
+    struct Entry: Decodable, Sendable {
         let file: String
         let source: String
         let license: String
+        let author: String?
+        let file_page_url: String?
+        let license_url: String?
     }
 
     private static let cache: NSCache<NSString, UIImage> = {
@@ -792,19 +791,72 @@ private enum LibraryImageStore {
         entries[title]
     }
 
-    static func image(for title: String) -> UIImage? {
+    static var totalEntries: Int {
+        entries.count
+    }
+
+    static var uniqueFiles: Int {
+        Set(entries.values.map(\.file)).count
+    }
+
+    static func cachedImage(for title: String) -> UIImage? {
+        cache.object(forKey: title as NSString)
+    }
+
+    static func loadImage(for title: String) async -> UIImage? {
         let key = title as NSString
         if let cached = cache.object(forKey: key) {
             return cached
         }
         guard let entry = entries[title],
-              let url = Bundle.main.url(forResource: entry.file, withExtension: nil, subdirectory: "LibraryImages"),
-              let data = try? Data(contentsOf: url),
-              let image = UIImage(data: data) else {
+              let url = Bundle.main.url(forResource: entry.file, withExtension: nil, subdirectory: "LibraryImages") else {
             return nil
         }
-        cache.setObject(image, forKey: key)
-        return image
+        let decoded: UIImage? = await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return UIImage(data: data)
+        }.value
+        if let decoded {
+            cache.setObject(decoded, forKey: key)
+        }
+        return decoded
+    }
+}
+
+private struct LibraryAsyncImage: View {
+    let title: String
+    let height: CGFloat
+    let cornerRadius: CGFloat
+    @State private var image: UIImage?
+
+    init(title: String, height: CGFloat, cornerRadius: CGFloat) {
+        self.title = title
+        self.height = height
+        self.cornerRadius = cornerRadius
+        _image = State(initialValue: LibraryImageStore.cachedImage(for: title))
+    }
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color(.tertiarySystemGroupedBackground)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .task(id: title) {
+            guard image == nil else { return }
+            let loaded = await LibraryImageStore.loadImage(for: title)
+            if !Task.isCancelled {
+                image = loaded
+            }
+        }
     }
 }
 
@@ -813,23 +865,19 @@ private struct ArticleDetailView: View {
 
     var body: some View {
         let imageEntry = LibraryImageStore.entry(for: article.title)
-        let image = LibraryImageStore.image(for: article.title)
         List {
-            if let image {
+            if let entry = imageEntry {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 200)
-                            .clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        if let entry = imageEntry {
+                        LibraryAsyncImage(title: article.title, height: 200, cornerRadius: 12)
+                        HStack(spacing: 4) {
                             Text("Görsel: \(entry.license)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            if let author = entry.author, !author.isEmpty {
+                                Text("· \(author)")
+                            }
                         }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                     }
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
@@ -1055,6 +1103,7 @@ struct AssistantView: View {
     @State private var categories: [LibraryCategory] = []
     @State private var categoryID: String?
     @State private var suggestions: [String] = []
+    @State private var modelBusy = false
     @FocusState private var composerFocused: Bool
 
     private var selectedCategoryName: String? {
@@ -1136,6 +1185,13 @@ struct AssistantView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             session.cancel()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ModelStorage.stateChangedNotification)) { note in
+            let busy = (note.userInfo?["busy"] as? Bool) ?? false
+            modelBusy = busy
+            if busy {
+                session.cancel()
+            }
         }
     }
 
@@ -1395,8 +1451,22 @@ struct AssistantView: View {
                 .padding(.horizontal, 16)
             }
 
+            if modelBusy {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text("Model dosyası işleniyor, lütfen bekleyin...")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+            }
+
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("Soru yaz", text: $query, axis: .vertical)
+                    .disabled(modelBusy)
                     .lineLimit(1...4)
                     .focused($composerFocused)
                     .padding(.horizontal, 14)
@@ -1435,7 +1505,7 @@ struct AssistantView: View {
     }
 
     private var canSend: Bool {
-        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !modelBusy && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
@@ -1452,7 +1522,7 @@ struct AssistantView: View {
 
     private func send(_ raw: String) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !session.isGenerating, !term.isEmpty else { return }
+        guard !modelBusy, !session.isGenerating, !term.isEmpty else { return }
         query = ""
         composerFocused = false
         session.send(term, useAI: useAI, categoryID: categoryID)
@@ -1648,6 +1718,29 @@ struct SettingsView: View {
                     Divider()
                         .padding(.leading, 58)
                     Button {
+                        verify()
+                    } label: {
+                        HStack(spacing: 12) {
+                            iconBadge("checkmark.shield", color: Color.blue)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Doğrula")
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(operation == nil ? Color.primary : Color.secondary)
+                                Text("Kurulu modelin SHA-256 özetini yeniden kontrol et.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(operation != nil)
+
+                    Divider()
+                        .padding(.leading, 58)
+                    Button {
                         confirmRemove = true
                     } label: {
                         HStack(spacing: 12) {
@@ -1827,6 +1920,26 @@ struct SettingsView: View {
                 Divider()
                     .padding(.leading, 58)
                 infoRow(icon: "wifi.slash", title: "Çalışma modu", value: "Çevrim dışı")
+                Divider()
+                    .padding(.leading, 58)
+                NavigationLink {
+                    LicensesView()
+                } label: {
+                    HStack(spacing: 12) {
+                        iconBadge("doc.text", color: Color.accentColor)
+                        Text("Üçüncü taraf lisansları")
+                            .font(.body)
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 12)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .background(cardBackground)
         }
@@ -1892,6 +2005,26 @@ struct SettingsView: View {
         }
     }
 
+    private func verify() {
+        let hash = expectedHash.trimmingCharacters(in: .whitespacesAndNewlines)
+        message = nil
+        operation = Task { @MainActor in
+            defer { operation = nil }
+            do {
+                let result = try await ModelStorage.shared.verifyInstalledModel(
+                    expectedHash: hash.count == 64 ? hash : nil
+                )
+                installedBytes = result.bytes
+                let shortHash = String(result.sha256.prefix(12))
+                message = "Model doğrulandı (SHA-256: \(shortHash)…)."
+            } catch is CancellationError {
+                message = "Doğrulama iptal edildi."
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
     private func remove() {
         operation = Task { @MainActor in
             defer { operation = nil }
@@ -1903,5 +2036,74 @@ struct SettingsView: View {
                 message = error.localizedDescription
             }
         }
+    }
+}
+
+private struct LicensesView: View {
+    var body: some View {
+        List {
+            Section("Uygulama kodu") {
+                licenseRow(
+                    title: "Bi-Tech",
+                    license: "GNU General Public License v3.0 (GPLv3)",
+                    note: "Kaynak kod: github.com/Sopwit/Bi-Tech"
+                )
+            }
+
+            Section("Çalışma zamanı ve model") {
+                licenseRow(
+                    title: "llama.cpp (b9180)",
+                    license: "MIT License",
+                    note: "Cihaz içi çıkarım kütüphanesi."
+                )
+                licenseRow(
+                    title: "Qwen3 1.7B Q4_K_M",
+                    license: "Apache License 2.0",
+                    note: "Kullanıcı tarafından cihaza aktarılan yerel dil modeli."
+                )
+            }
+
+            Section("Bilgi paketi kaynakları") {
+                licenseRow(
+                    title: "OpenStax (College Physics 2e, Biology 2e)",
+                    license: "CC BY-NC-SA 4.0",
+                    note: "Yalnızca kütüphane araması ve yerel görüntüleme için kullanılır; model bağlamına eklenmez."
+                )
+                licenseRow(
+                    title: "Türkçe Vikipedi",
+                    license: "CC BY-SA 4.0",
+                    note: "Makale bazlı kaynak ve revizyon bağlantıları ilgili kayıt içinde yer alır."
+                )
+                licenseRow(
+                    title: "Bi-Tech Pratik Rehberler ve Hikâyeler",
+                    license: "Bi-Tech Özgün Rehber",
+                    note: "Uzman onaylı acil tıbbi protokol değildir."
+                )
+            }
+
+            Section("Kütüphane görselleri") {
+                licenseRow(
+                    title: "Wikimedia Commons / Vikipedi",
+                    license: "Görsel bazlı lisanslar",
+                    note: "\(LibraryImageStore.totalEntries) kayıt, \(LibraryImageStore.uniqueFiles) tekil dosya. Her görselin lisans ve yazar bilgisi ilgili makale ayrıntısında ve manifest.json dosyasında yer alır."
+                )
+            }
+        }
+        .navigationTitle("Lisanslar")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func licenseRow(title: String, license: String, note: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.body.weight(.medium))
+            Text(license)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+            Text(note)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
     }
 }
