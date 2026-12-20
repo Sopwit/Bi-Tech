@@ -31,19 +31,19 @@ enum InferenceEngine {
     static func generateOpenAnswer(modelURL: URL, query: String, context: [Article] = []) throws -> String? {
         try withLoadedModel(modelURL: modelURL) { model, settings in
             let question = String(query.prefix(512))
-            let referenceBlock = context.prefix(2).map { item in
-                "Başlık: \(item.title)\n\(String(item.text.prefix(700)))"
+            let referenceBlock = context.prefix(3).map { item in
+                "Başlık: \(item.title)\n\(String(item.text.prefix(1000)))"
             }.joined(separator: "\n\n")
             let userPrompt = referenceBlock.isEmpty
                 ? question
-                : "Soru: \(question)\n\nİlgili yerel notlar:\n\(referenceBlock)"
+                : "Soru: \(question)\n\nİlgili yerel kütüphane kaynakları:\n\(referenceBlock)"
             let output = try complete(
                 model: model, settings: settings,
                 instruction: """
                     Sen yardımcı bir Türkçe bilgi asistanısın.
                     Kullanıcının sorusunu tekrarlama; doğrudan anlaşılır, doğal ve yeterince detaylı yanıt ver.
                     "Nasıl kullanılır" veya "nasıl yapılır" sorularında kısa madde madde adımlarla anlat.
-                    İlgili yerel notlar verildiyse bunlardan yararlan ama uydurma sayı, tarih veya kesin olmayan bilgi ekleme.
+                    İlgili yerel kütüphane kaynakları verildiyse öncelikle onlardaki bilgilere dayan; uydurma sayı, tarih veya kesin olmayan bilgi ekleme.
                     Emin olmadığın bir nokta varsa bunu açıkça söyle.
                     """,
                 user: userPrompt,

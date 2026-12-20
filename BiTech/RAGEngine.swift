@@ -151,7 +151,7 @@ enum RAGEngine {
             try Task.checkCancellation()
             return Answer(
                 kind: .generalAI,
-                message: "Yerel model · Kaynak dışı",
+                message: sources.isEmpty ? "Yerel model · Kaynak dışı" : "Yerel kütüphane destekli yanıt",
                 sources: sources,
                 generatedText: text
             )
