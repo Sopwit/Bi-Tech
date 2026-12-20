@@ -162,6 +162,78 @@ actor KnowledgeStore {
         return word
     }
 
+    private static let turkishSynonyms: [String: [String]] = [
+        "gemici": ["izbarço"],
+        "ilmek": ["düğüm", "halka"],
+        "kropi": ["sekizli"],
+        "çakı": ["bıçak", "alet"],
+        "çadır": ["barınak"],
+        "kıvılcım": ["ateş"],
+        "çıra": ["ateş"],
+        "lamba": ["fener", "aydınlatma"],
+        "kuzey": ["pusula", "kutup"],
+        "radyo": ["telsiz", "haberleşme"],
+        "düdük": ["sinyal", "haberleşme"],
+        "dezenfektan": ["hijyen", "sabun"],
+        "filtre": ["arıtma", "süzme"],
+        "üşüme": ["hipotermi", "ısı"],
+        "taşkın": ["sel"],
+        "yaralanma": ["kanama", "sargı"]
+    ]
+
+    private static func termVariants(for term: Substring, passages: Bool) -> [String] {
+        let raw = String(term)
+        let stem = turkishStem(term)
+        var candidates: [String] = [raw]
+        if stem != raw { candidates.append(stem) }
+        for key in [raw, stem] {
+            if let syns = turkishSynonyms[key] {
+                candidates.append(contentsOf: syns)
+            }
+        }
+        var seen: Set<String> = []
+        return candidates.compactMap { candidate in
+            guard seen.insert(candidate).inserted else { return nil }
+            if passages {
+                return candidate == raw ? "\"\(candidate)\"" : "\"\(candidate)\"*"
+            }
+            return candidate.count >= 4 ? "\"\(candidate)\"*" : "\"\(candidate)\""
+        }
+    }
+
+    private static func filterByTermOverlap(_ articles: [Article], terms: [Substring]) -> [Article] {
+        guard terms.count >= 2, articles.count > 1 else { return articles }
+        let groups = terms.map { term -> Set<String> in
+            let raw = String(term)
+            let stem = turkishStem(term)
+            var set: Set<String> = [raw, stem]
+            if let syns = turkishSynonyms[raw] { set.formUnion(syns) }
+            if let syns = turkishSynonyms[stem] { set.formUnion(syns) }
+            return set
+        }
+        let scored = articles.map { article -> (article: Article, hitGroups: Int, titleHits: Int) in
+            let title = article.title.lowercased(with: Locale(identifier: "tr"))
+            let body = article.text.lowercased(with: Locale(identifier: "tr"))
+            var hitGroups = 0
+            var titleHits = 0
+            for group in groups {
+                let inTitle = group.contains(where: { title.contains($0) })
+                let inBody = inTitle || group.contains(where: { body.contains($0) })
+                if inBody { hitGroups += 1 }
+                if inTitle { titleHits += 1 }
+            }
+            return (article, hitGroups, titleHits)
+        }
+        let maxHits = scored.map(\.hitGroups).max() ?? 0
+        let filtered = maxHits >= 2 ? scored.filter { $0.hitGroups >= 2 } : scored
+        return filtered
+            .sorted {
+                if $0.hitGroups != $1.hitGroups { return $0.hitGroups > $1.hitGroups }
+                return $0.titleHits > $1.titleHits
+            }
+            .map(\.article)
+    }
+
     private static func searchWords(in text: String) -> [Substring] {
         let normalized = text.lowercased(with: Locale(identifier: "tr"))
         return normalized.split { !$0.isLetter && !$0.isNumber }
@@ -466,19 +538,14 @@ actor KnowledgeStore {
         let exactMatches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: strict, normalizedQuery: normalizedQuery, passages: passages, hasWords: true, preferredSection: intent.headings.first)
         if !exactMatches.isEmpty { return exactMatches }
 
-        // Browsing can show partial matches, but answers require all concepts.
+        // Expand Turkish stems and everyday synonyms inside each concept group.
+        // Answers require all concept groups (AND); browsing ranks partial hits by overlap.
         let groups = terms.map { term in
-            let raw = String(term)
-            let stem = Self.turkishStem(term)
-            if passages {
-                guard stem != raw else { return "\"\(raw)\"" }
-                return "(\"\(raw)\" OR \"\(stem)\"*)"
-            }
-            let variants = stem == raw ? [raw] : [stem, raw]
-            return "(" + variants.map { $0.count >= 4 ? "\"\($0)\"*" : "\"\($0)\"" }.joined(separator: " OR ") + ")"
+            "(" + Self.termVariants(for: term, passages: passages).joined(separator: " OR ") + ")"
         }
         let relaxed = groups.joined(separator: passages ? " AND " : " OR ")
-        return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true, preferredSection: intent.headings.first)
+        let matches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true, preferredSection: intent.headings.first)
+        return passages ? matches : Self.filterByTermOverlap(matches, terms: terms)
     }
 
     private func runSearch(
