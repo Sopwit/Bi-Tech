@@ -13,3 +13,8 @@ xcuserdata/
 __pycache__/
 *.pyc
 /BiTech/Signing.local.xcconfig
+/apps/android/.gradle/
+/apps/android/build/
+/apps/android/app/build/
+/apps/android/local.properties
+/apps/android/app/src/main/assets/knowledge.db

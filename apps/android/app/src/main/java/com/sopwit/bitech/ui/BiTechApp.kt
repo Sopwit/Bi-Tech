@@ -1,0 +1,547 @@
+package com.sopwit.bitech.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.sopwit.bitech.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+private enum class MainTab(val label: String) {
+    HOME("Ana Sayfa"),
+    ASSISTANT("Asistan"),
+    EMERGENCY("Acil Bilgi"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
+    var selectedTab by remember { mutableStateOf(MainTab.HOME) }
+    var useAI by remember { mutableStateOf(true) }
+    var strictGroundedOnly by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
+    var activeCategoryID by remember { mutableStateOf<String?>(null) }
+    var showLibrary by remember { mutableStateOf(false) }
+    var selectedArticle by remember { mutableStateOf<Article?>(null) }
+    val messages = remember { mutableStateListOf<ChatMessage>() }
+    var isGenerating by remember { mutableStateOf(false) }
+
+    val categories by produceState(initialValue = emptyList<LibraryCategory>()) {
+        value = withContext(Dispatchers.IO) { runCatching { store.categories() }.getOrDefault(emptyList()) }
+    }
+    val metadata by produceState(initialValue = emptyMap<String, String>()) {
+        value = withContext(Dispatchers.IO) { runCatching { store.databaseMetadata() }.getOrDefault(emptyMap()) }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        when {
+                            showLicenses -> "Üçüncü taraf lisansları"
+                            showSettings -> "Ayarlar"
+                            selectedArticle != null -> selectedArticle?.title ?: "Kaynak"
+                            showLibrary -> "Kütüphane"
+                            else -> selectedTab.label
+                        },
+                    )
+                },
+                navigationIcon = {
+                    if (showLicenses || showSettings || showLibrary || selectedArticle != null) {
+                        IconButton(onClick = {
+                            when {
+                                showLicenses -> showLicenses = false
+                                showSettings -> showSettings = false
+                                selectedArticle != null -> selectedArticle = null
+                                showLibrary -> showLibrary = false
+                            }
+                        }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Geri")
+                        }
+                    }
+                },
+                actions = {
+                    if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null) {
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Ayarlar")
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null) {
+                NavigationBar {
+                    MainTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = {
+                                Icon(
+                                    when (tab) {
+                                        MainTab.HOME -> Icons.Default.Home
+                                        MainTab.ASSISTANT -> Icons.Default.ChatBubble
+                                        MainTab.EMERGENCY -> Icons.Default.MedicalServices
+                                    },
+                                    contentDescription = tab.label,
+                                )
+                            },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+            when {
+                showLicenses -> LicensesScreen()
+                showSettings -> SettingsScreen(
+                    useAI = useAI,
+                    onUseAIChange = { useAI = it },
+                    strictGroundedOnly = strictGroundedOnly,
+                    onStrictChange = { strictGroundedOnly = it },
+                    modelStorage = modelStorage,
+                    metadata = metadata,
+                    onOpenLicenses = { showLicenses = true },
+                )
+                selectedArticle != null -> ArticleDetailScreen(selectedArticle!!)
+                showLibrary -> LibraryScreen(
+                    store = store,
+                    categories = categories,
+                    initialCategoryID = activeCategoryID,
+                    onSelectArticle = { selectedArticle = it },
+                )
+                selectedTab == MainTab.HOME -> HomeScreen(
+                    categories = categories.filter { it.parentID == null },
+                    onOpenSearch = {
+                        activeCategoryID = null
+                        showLibrary = true
+                    },
+                    onSelectCategory = {
+                        activeCategoryID = it
+                        showLibrary = true
+                    },
+                )
+                selectedTab == MainTab.ASSISTANT -> AssistantScreen(
+                    useAI = useAI,
+                    strictGroundedOnly = strictGroundedOnly,
+                    messages = messages,
+                    isGenerating = isGenerating,
+                    onSetGenerating = { isGenerating = it },
+                    store = store,
+                )
+                selectedTab == MainTab.EMERGENCY -> EmergencyScreen(store = store)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    categories: List<LibraryCategory>,
+    onOpenSearch: () -> Unit,
+    onSelectCategory: (String) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = FieldPalette.Forest),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Bi-Tech", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Çevrim dışı bilgi, okuma rafı ve acil yönlendirme.", color = Color.White.copy(alpha = 0.88f))
+                }
+            }
+        }
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch)) {
+                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, contentDescription = null)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Türkçe bilgi ara", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Text("Kategoriler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                categories.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { cat ->
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { onSelectCategory(cat.id) },
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Text(cat.name, fontWeight = FontWeight.Medium)
+                                    Text("${cat.articleCount} kayıt", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(
+    store: KnowledgeStore,
+    categories: List<LibraryCategory>,
+    initialCategoryID: String?,
+    onSelectArticle: (Article) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var articles by remember { mutableStateOf<List<Article>>(emptyList()) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query, initialCategoryID) {
+        withContext(Dispatchers.IO) {
+            runCatching { store.search(query, initialCategoryID, passages = false) }
+                .onSuccess {
+                    articles = it
+                    failed = false
+                }
+                .onFailure { failed = true }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Türkçe bilgi ara") },
+            singleLine = true,
+        )
+        if (failed) {
+            Text("Kütüphane açılamadı. Lütfen assets/knowledge.db dosyasının pakete eklendiğini doğrulayın.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(articles, key = { it.id }) { article ->
+                    Card(modifier = Modifier.fillMaxWidth().clickable { onSelectArticle(article) }) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(article.title, fontWeight = FontWeight.Medium)
+                            Text("${article.category} · ${article.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArticleDetailScreen(article: Article) {
+    val context = LocalContext.current
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text(article.text, style = MaterialTheme.typography.bodyLarge) }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Kaynak: ${article.source}", style = MaterialTheme.typography.bodySmall)
+                    Text("Kategori: ${article.category}", style = MaterialTheme.typography.bodySmall)
+                    Text("Lisans: ${article.license}", style = MaterialTheme.typography.bodySmall)
+                    val url = article.sourceURL
+                    if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }) {
+                            Text("Kaynağı aç")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistantScreen(
+    useAI: Boolean,
+    strictGroundedOnly: Boolean,
+    messages: MutableList<ChatMessage>,
+    isGenerating: Boolean,
+    onSetGenerating: (Boolean) -> Unit,
+    store: KnowledgeStore,
+) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var input by remember { mutableStateOf("") }
+
+    fun send(raw: String, replaceLast: Boolean = false) {
+        val term = raw.trim()
+        if (isGenerating || term.isEmpty()) return
+        if (replaceLast && messages.lastOrNull()?.role == ChatRole.ASSISTANT) {
+            messages.removeAt(messages.lastIndex)
+        }
+        if (!replaceLast) {
+            messages.add(ChatMessage(role = ChatRole.USER, text = term))
+            input = ""
+        }
+        onSetGenerating(true)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                RAGEngine.answer(
+                    query = term,
+                    useAI = useAI,
+                    categoryID = null,
+                    strictGroundedOnly = strictGroundedOnly,
+                    searchPassages = { q, cat -> store.search(q, cat, passages = true) },
+                    approvedCards = { region -> store.approvedEmergencyCards(region) },
+                    generateOpen = null, // Connected in Stage 4 (llama.cpp NDK JNI bridge)
+                )
+            }
+            messages.add(ChatMessage(role = ChatRole.ASSISTANT, text = result.message, answer = result))
+            onSetGenerating(false)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(messages, key = { it.id }) { msg ->
+                val isUser = msg.role == ChatRole.USER
+                val shareText = msg.answer?.generatedText
+                    ?: msg.answer?.sources?.firstOrNull()?.let { "${it.title}\n\n${it.text}" }
+                    ?: msg.text
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                ) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isUser) FieldPalette.Forest else FieldPalette.Panel,
+                        ),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = if (isUser) msg.text else shareText,
+                                color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (!isUser) {
+                                Text(msg.text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TextButton(onClick = { clipboard.setText(AnnotatedString(shareText)) }) { Text("Kopyala") }
+                                    TextButton(onClick = {
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        context.startActivity(Intent.createChooser(share, "Paylaş"))
+                                    }) { Text("Paylaş") }
+                                    if (messages.lastOrNull()?.id == msg.id && !isGenerating) {
+                                        val lastUser = messages.lastOrNull { it.role == ChatRole.USER }?.text
+                                        if (lastUser != null) {
+                                            TextButton(onClick = { send(lastUser, replaceLast = true) }) { Text("Yeniden") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Soru yaz") },
+                singleLine = false,
+                maxLines = 4,
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { send(input) }, enabled = !isGenerating && input.isNotBlank()) {
+                Text("Gönder")
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmergencyScreen(store: KnowledgeStore) {
+    val context = LocalContext.current
+    val region = Locale.getDefault().country
+    val emergencyNumber = SafetyRouter.emergencyNumberForRegion(region)
+    val cards by produceState(initialValue = emptyList<EmergencyCard>()) {
+        value = withContext(Dispatchers.IO) { runCatching { store.approvedEmergencyCards(region) }.getOrDefault(emptyList()) }
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FieldPalette.Emergency)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergencyNumber")))
+                    }.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("$emergencyNumber Acil Çağrı", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Bölge: ${region.ifEmpty { "TR" }}", color = Color.White.copy(alpha = 0.85f))
+                    }
+                }
+            }
+        }
+        if (cards.isEmpty()) {
+            item {
+                Card {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Onaylı acil durum kartı bulunmuyor", fontWeight = FontWeight.SemiBold)
+                        Text("Bu bölge için uzman onaylı rehber henüz yayımlanmadı. Acil durumda $emergencyNumber hattını arayın.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        } else {
+            items(cards, key = { it.id }) { card ->
+                Card {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(card.topic, fontWeight = FontWeight.SemiBold)
+                        Text(card.text)
+                        Text("${card.source} · ${card.reviewedAt}", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    useAI: Boolean,
+    onUseAIChange: (Boolean) -> Unit,
+    strictGroundedOnly: Boolean,
+    onStrictChange: (Boolean) -> Unit,
+    modelStorage: ModelStorage,
+    metadata: Map<String, String>,
+    onOpenLicenses: () -> Unit,
+) {
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    val installedBytes = remember { modelStorage.installedBytes() }
+    val scope = rememberCoroutineScope()
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Yerel AI", fontWeight = FontWeight.Medium)
+                            Text("Cihazda yanıt üretimini aç/kapat", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = useAI, onCheckedChange = onUseAIChange)
+                    }
+                    if (useAI) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Katı kaynak modu", fontWeight = FontWeight.Medium)
+                                Text("Kapalıyken model sohbet bağlamıyla yardımcı olur", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = strictGroundedOnly, onCheckedChange = onStrictChange)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Yerel model", fontWeight = FontWeight.Medium)
+                    Text(if (installedBytes != null) "Kurulu ($installedBytes bayt)" else "Kurulu değil (Aşama 4: llama.cpp NDK bekleniyor)", style = MaterialTheme.typography.bodySmall)
+                    if (installedBytes != null) {
+                        Button(onClick = {
+                            scope.launch {
+                                statusMessage = withContext(Dispatchers.IO) {
+                                    runCatching { modelStorage.verifyInstalledModel(ModelStorage.RECOMMENDED_SHA256) }
+                                        .fold(
+                                            onSuccess = { "Doğrulandı: ${it.sha256.take(12)}…" },
+                                            onFailure = { it.message ?: "Doğrulama hatası" },
+                                        )
+                                }
+                            }
+                        }) { Text("Doğrula") }
+                    }
+                    statusMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                }
+            }
+        }
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Kütüphane bilgisi", fontWeight = FontWeight.Medium)
+                    Text("İçerik sürümü: ${metadata["content_version"] ?: "—"}")
+                    Text("Şema sürümü: v${metadata["schema_version"] ?: "—"}")
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLicenses)) {
+                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Üçüncü taraf lisansları", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicensesScreen() {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Bi-Tech", fontWeight = FontWeight.SemiBold)
+                    Text("GNU GPL v3.0 — github.com/Sopwit/Bi-Tech", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("llama.cpp (MIT) · Qwen3 1.7B (Apache-2.0)", fontWeight = FontWeight.SemiBold)
+                    Text("OpenStax (CC BY-NC-SA 4.0) · Türkçe Vikipedi (CC BY-SA 4.0) · Wikimedia Commons", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
