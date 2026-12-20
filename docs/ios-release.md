@@ -4,17 +4,17 @@ Sürüm adayı `v0.1.0-ios-prototype`. Fiziksel cihaz kabul akışları, XCTest 
 
 ## Güncel derleme ve paket kanıtı
 
-- **Referans commit:** `6d1f9f4` (`main`)
+- **Referans commit:** `main` (okuma kitaplığı derlemesi)
 - **Bilgi paketi (`BiTech/knowledge.db`, şema v2):**
-  - `content_version`: `2026-12-20-0147beda`
-  - `source_manifest_sha256`: `0147beda27b63cb4ac90b10c615d37e433b282a965083e4273b138200854d7e9`
-  - Deterministik SHA-256 (`SOURCE_DATE_EPOCH=1797724800`): `5dd5a0726c7c23c73bb51d5b8d3649489b114d4f98d95fc45881e0a742839b86` (`2.240.512` bayt)
-  - Sayımlar: `597` toplam (`589` makale + `8` resmî kurum bağlantısı), `686` pasaj (`680` `chunks_fts`, `0` `stories` FTS satırı), `568` kaynak, `0` onaylı acil kart, `9` ana / `22` toplam kategori.
+  - `content_version`: `2026-12-20-e6d0b276`
+  - `source_manifest_sha256`: `e6d0b276e84c70df1dddb30c5001e60e4b573acea04a8992028d1df0811f4be8`
+  - Deterministik SHA-256 (`SOURCE_DATE_EPOCH=1797724800`): `dce2f00366b9927927efbc8fd68192a923e3bf5014dddd73be068457abe3eacd` (`2.330.624` bayt)
+  - Sayımlar: `603` toplam (`595` makale + `8` resmî kurum bağlantısı), `718` pasaj (`681` `chunks_fts`, `0` `stories` FTS satırı), `574` kaynak, `0` onaylı acil kart, `9` ana / `22` toplam kategori.
 - **Kütüphane görselleri (`BiTech/LibraryImages/`):** `349` kayıt, `311` tekil dosya, `0` ölü/sahipsiz kayıt; `349/349` kayıt Wikimedia Commons `file_page_url` ve lisans/yazar bilgisiyle zenginleştirildi (`tools/enrich_image_manifest.py`).
 - **Otomatik doğrulama sonuçları (yerel geliştirme makinesi):**
   - `git diff --check`: temiz
   - `python3 -m unittest tools/test_build_db.py`: `5/5` geçti (determinizm, bütünlük, şema v2, `stories` FTS dışlaması, pasaj hash)
-  - `python3 tools/evaluate_retrieval.py`: `52/52` geçti
+  - `python3 tools/evaluate_retrieval.py`: `53/53` geçti
   - `ctest --preset debug`: `3/3` geçti (`bi-tech doctor` gerçek SQLite ve GGUF başlıklarını doğruladı)
   - `xcodebuild ... build` (iPhone 13, `com.sopwit.BiTech`): `** BUILD SUCCEEDED **`, cihazda yüklü
   - `xcodebuild ... build-for-testing` (iOS Simulator): `** TEST BUILD SUCCEEDED **` (yerel iOS Simulator runtime kurulu olmadığı için XCTest yürütmesi CI `macos-latest` veya uyumlu cihazda doğrulanmalı)
@@ -31,7 +31,7 @@ Sürüm adayı `v0.1.0-ios-prototype`. Fiziksel cihaz kabul akışları, XCTest 
 | Yerel çıkarım | Kod hazır, ölçüm bekliyor | llama.cpp b9180, `Qwen3-1.7B-Q4_K_M.gguf` (`1.107.409.472` bayt), SHA-256 doğrulama, `llama_set_abort_callback` |
 | Uçak modu | Bekliyor | Mac bağlantısı olmadan yeniden açılış, çevrim dışı arama ve düşük riskli kaynaklı yanıt |
 | Geri dönüşler | Birim testi hazır, cihaz testi bekliyor | Model eksik, DB/model bozuk, disk dolu (2× kontrol), bellek baskısı, arka plan, kritik ve kaynak dışı sorgu |
-| Kaynak ve güvenlik | Paket doğrulandı | `597` kayıt, `349/349` görsel atıfı, `LicensesView`, `PrivacyInfo.xcprivacy`; gerçek acil kartlar uzman onayı bekliyor (`0` onaylı kart) |
+| Kaynak ve güvenlik | Paket doğrulandı | `603` kayıt, `349/349` görsel atıfı, `LicensesView`, `PrivacyInfo.xcprivacy`; gerçek acil kartlar uzman onayı bekliyor (`0` onaylı kart) |
 | Erişilebilirlik | Bekliyor | Dynamic Type, VoiceOver, klavye odağı ve farklı ekran boyutları |
 | Ölçümler | Bekliyor | En az 20 sorgu, soğuk/sıcak açılışlar, p95 arama, ilk token, token/sn, tepe RAM ve kurulu/geçici boyut |
 

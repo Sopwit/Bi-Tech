@@ -74,6 +74,8 @@ private struct HomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Kütüphanede ara")
 
+                readingShelfLink
+
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Kategoriler")
                         .font(.headline)
@@ -83,7 +85,7 @@ private struct HomeView: View {
                             .frame(maxWidth: .infinity, minHeight: 120)
                     } else {
                         LazyVGrid(columns: columns, spacing: 12) {
-                            ForEach(rootCategories) { category in
+                            ForEach(rootCategories.filter { $0.id != Article.readingCategoryID }) { category in
                                 NavigationLink {
                                     LibraryView(initialCategoryID: category.id)
                                 } label: {
@@ -119,6 +121,43 @@ private struct HomeView: View {
             }
             loading = false
         }
+    }
+
+    private var readingShelfLink: some View {
+        NavigationLink {
+            ReadingShelfView()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "book.closed.fill")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 46, height: 46)
+                    .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 12))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Hikâyeler ve okuma")
+                        .font(.system(.headline, design: .serif))
+                        .foregroundStyle(.primary)
+                    if let collection = rootCategories.first(where: { $0.id == Article.readingCategoryID }) {
+                        Text("\(collection.articleCount) okuma")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(16)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
     }
 
     private func categoryCard(_ category: LibraryCategory) -> some View {
@@ -669,7 +708,11 @@ struct LibraryView: View {
                     Section {
                         ForEach(articles) { article in
                             NavigationLink {
-                                ArticleDetailView(article: article)
+                                if article.isReadingEntry {
+                                    StoryReaderView(article: article)
+                                } else {
+                                    ArticleDetailView(article: article)
+                                }
                             } label: {
                                 HStack(alignment: .center, spacing: 10) {
                                     if LibraryImageStore.entry(for: article.title) != nil {
@@ -721,7 +764,13 @@ struct LibraryView: View {
         guard !Task.isCancelled else { return }
         loading = true
         do {
-            let results = try await KnowledgeStore.shared.search(scope.query, categoryID: scope.categoryID)
+            let results: [Article]
+            if scope.categoryID == Article.readingCategoryID {
+                let entries = try await KnowledgeStore.shared.search("", categoryID: scope.categoryID)
+                results = entries.matchingReadingTitles(scope.query)
+            } else {
+                results = try await KnowledgeStore.shared.search(scope.query, categoryID: scope.categoryID)
+            }
             try Task.checkCancellation()
             articles = results
             failed = false
@@ -2079,6 +2128,11 @@ private struct LicensesView: View {
                     title: "Bi-Tech Pratik Rehberler ve Hikâyeler",
                     license: "Bi-Tech Özgün Rehber",
                     note: "Uzman onaylı acil tıbbi protokol değildir."
+                )
+                licenseRow(
+                    title: "Bi-Tech Okuma Kitaplığı",
+                    license: "Bi-Tech özgün okuma metni",
+                    note: "Bi-Tech Okuma Kitaplığı'ndaki özgün Türkçe okuma metinleri; başlık araması, yazı boyutu ve tema seçenekleriyle okunur."
                 )
             }
 

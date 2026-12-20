@@ -30,9 +30,11 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 | İletişim | 88 |
 | Hijyen ve sanitasyon | 94 |
 | Temel teknik bilgiler | 95 |
-| Hikâyeler ve okuma | 5 |
+| Hikâyeler ve okuma | 11 |
 
-Güncel SQLite paketi 55 OpenStax kavram özeti, 495 Türkçe Vikipedi girişi, 39 Bi-Tech pratik Türkçe rehber ve hikâye (`tools/practical-guides.tsv`) ile 8 resmî kurum bağlantısını (toplam **597 kayıt**, **686 pasaj**, **680 FTS5 satırı**, **568 kaynak**, **9 ana / 13 alt kategori**) içerir. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi `chunks_fts` indeksinden tamamen hariç tutulur (0 satır). `BiTech/LibraryImages/manifest.json` DB ve diskle senkrondur (**349** eşleşmiş başlık, **311** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Tıbbi müdahale ve alakasız toplam 151 Vikipedi maddesi paketten çıkarılmıştır.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 495 Türkçe Vikipedi girişi, 34 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`), 11 özgün okuma metni ve 8 resmî kurum bağlantısını içerir. Toplam **603 kayıt**, **718 pasaj**, **681 FTS5 satırı**, **574 kaynak** ve **9 ana / 13 alt kategori** vardır. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi `chunks_fts` indeksinden tamamen hariç tutulur (0 satır). `BiTech/LibraryImages/manifest.json` DB ve diskle senkronizedir (**349** eşleşmiş başlık, **311** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Tıbbi müdahale ve alakasız toplam 151 Vikipedi maddesi paketten çıkarılmıştır.
+
+[Okuma kitaplığı](reading-library.md) beş öykü, iki deneme, bir gezi yazısı, bir mektup, bir bilim yazısı ve bir anlatının tam metnini içerir. Her birinci seviye başlık bir metnin başlangıcıdır. İçerik uygulama paketine dâhildir ve yerel okuyucuda açılır.
 
 Önerilen cihaz içi model: `unsloth/Qwen3-1.7B-GGUF` (`Qwen3-1.7B-Q4_K_M.gguf`, `1_107_409_472` bayt, SHA-256: `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`). Önceki `Qwen3-0.6B-Q4_K_M` dosyası geriye dönük uyumluluk için desteklenmeye devam eder.
 

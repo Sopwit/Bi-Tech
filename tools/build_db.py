@@ -178,6 +178,29 @@ def load_articles():
                     "review_status": "editorial",
                 }
 
+    reading_library = tools / "reading-library.md"
+    for title, body in source_sections("", reading_library.read_text(encoding="utf-8")):
+        slug = hashlib.sha256(title.encode("utf-8")).hexdigest()[:10]
+        yield {
+            "title": title,
+            "body": body,
+            "publisher": "Bi-Tech Okuma Kitaplığı",
+            "category": "stories",
+            "source_url": "https://github.com/Sopwit/Bi-Tech",
+            "revision_url": f"urn:bitech:guide:{slug}",
+            "history_url": None,
+            "authors": "Bi-Tech",
+            "revision": "Okuma baskısı v2",
+            "license": "Bi-Tech özgün okuma metni",
+            "license_url": None,
+            "updated_at": None,
+            "retrieved_at": None,
+            "changes": "Türkçe tam metin okuma (tools/reading-library.md).",
+            "language": "tr",
+            "risk": "general",
+            "review_status": "editorial",
+        }
+
 
 def load_approved_emergency_cards():
     """Load only fully reviewed, approved emergency cards if the file exists."""
@@ -365,6 +388,7 @@ def main() -> None:
                 "tools/knowledge.tsv",
                 "tools/wikimedia-general.json",
                 "tools/practical-guides.tsv",
+                "tools/reading-library.md",
                 "tools/institutional-sources.json",
                 "tools/library-scope.json",
             ):
