@@ -37,12 +37,42 @@ def search_words(text):
     return filtered if filtered else split_words(normalized)
 
 
-def run_search(database, sql, expression, normalized_query):
-    rows = database.execute(sql, (expression, normalized_query))
+TURKISH_SUFFIXES = [
+    "larımızdan", "lerimizden", "larından", "lerinden", "larımızda", "lerimizde",
+    "larındaki", "lerindeki", "larımızı", "lerimizi", "larını", "lerini",
+    "larının", "lerinin", "larına", "lerine", "larında", "lerinde",
+    "lardan", "lerden", "larımız", "lerimiz", "larım", "lerim",
+    "sından", "sinden", "sundan", "sünden", "ndan", "nden",
+    "daki", "deki", "taki", "teki", "ıyla", "iyle", "uyla", "üyle",
+    "ylar", "yler", "ların", "lerin", "lara", "lere", "ları", "leri",
+    "ında", "inde", "unda", "ünde", "sını", "sini", "sunu", "sünü",
+    "sına", "sine", "suna", "süne", "sında", "sinde", "sunda", "sünde",
+    "nın", "nin", "nun", "nün", "dan", "den", "tan", "ten",
+    "yla", "yle", "lar", "ler", "lık", "lik", "luk", "lük",
+    "yı", "yi", "yu", "yü", "ya", "ye", "da", "de", "ta", "te",
+    "ın", "in", "un", "ün", "na", "ne", "la", "le", "ı", "i", "u", "ü", "a", "e",
+]
+
+
+def turkish_stem(word):
+    for _ in range(2):
+        matched = False
+        for suffix in TURKISH_SUFFIXES:
+            if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+                word = word[:-len(suffix)]
+                matched = True
+                break
+        if not matched:
+            break
+    return word
+
+
+def run_search(database, sql, category_id, expression, normalized_query):
+    rows = database.execute(sql, (category_id, expression, normalized_query))
     return [row[0] for row in rows]
 
 
-def search_passages(database, query):
+def search_passages(database, query, category_id=None):
     words = search_words(query.strip()[:128])[:12]
     if not words:
         return []
@@ -52,20 +82,28 @@ def search_passages(database, query):
         FROM chunks_fts
         JOIN chunks c ON c.id = chunks_fts.rowid
         JOIN articles a ON a.id = c.article_id
-        WHERE chunks_fts MATCH ?
+        JOIN categories cat ON cat.id = a.category_id
+        WHERE chunks_fts MATCH ?2
           AND a.risk = 'general' AND a.record_type = 'article'
           AND a.review_status = 'editorial'
-        ORDER BY CASE WHEN chunks_fts.title = ? THEN 0 ELSE 1 END,
+          AND (?1 IS NULL OR cat.id = ?1 OR cat.parent_id = ?1)
+        ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
                  bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
+        LIMIT 5
         """
     strict = " AND ".join(f'"{word}"' for word in words)
-    exact_matches = run_search(database, sql, strict, normalized_query)
+    exact_matches = run_search(database, sql, category_id, strict, normalized_query)
     if exact_matches:
         return exact_matches
-    relaxed = " OR ".join(
-        f'"{word}"*' if len(word) >= 4 else f'"{word}"' for word in words
-    )
-    return run_search(database, sql, relaxed, normalized_query)
+    expanded = []
+    seen = set()
+    for term in words:
+        for candidate in (turkish_stem(term), term):
+            if candidate not in seen:
+                seen.add(candidate)
+                expanded.append(f'"{candidate}"*' if len(candidate) >= 4 else f'"{candidate}"')
+    relaxed = " OR ".join(expanded)
+    return run_search(database, sql, category_id, relaxed, normalized_query)
 
 
 def evaluate(database_path, cases_path):

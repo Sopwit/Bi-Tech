@@ -1,104 +1,512 @@
 earth-processes	Levha tektoniği
 earth-processes	Sismoloji
-earth-processes	Sismograf
+earth-processes	Sismometre
 earth-processes	Volkanoloji
 earth-processes	Jeoloji
 earth-processes	Jeomorfoloji
-earth-processes	Erozyon
-earth-processes	Tortul kayaç
-earth-processes	Yer kabuğu
-earth-processes	Deprem
-earth-processes	Tsunami
-earth-processes	Heyelan
-earth-processes	Çığ
-earth-processes	Fay (jeoloji)
-earth-processes	Yanardağ
-earth-processes	Orman yangını
-earth-processes	Richter ölçeği
+earth-processes	Tortul kayaçlar
 weather	Meteoroloji
-weather	Klimatoloji
+weather	İklim bilimi
 weather	Atmosfer
 weather	Bulut
 weather	Yağış
 weather	Nem
-weather	Hava basıncı
+weather	Atmosfer basıncı
 weather	Rüzgâr
 weather	Barometre
 weather	Anemometre
-weather	Sel
-weather	Fırtına
-weather	Kasırga
-weather	Hortum
-weather	Kuraklık
-weather	Sıcak hava dalgası
-weather	Yıldırım
-weather	Tipi
-weather	Dolu
 navigation	Harita
 navigation	Pusula
-navigation	Topografya
 navigation	Kartografya
 navigation	Coğrafi koordinat sistemi
 navigation	Enlem
 navigation	Boylam
-navigation	Rakım
-navigation	Küresel Konumlandırma Sistemi
+navigation	Râkım
+navigation	GPS
 navigation	Coğrafi bilgi sistemi
-navigation	Yön bulma
-navigation	Kutup Yıldızı
-navigation	Hayatta kalma
-navigation	Kampçılık
-navigation	Düğüm
-navigation	Çadır
-navigation	Uyku tulumu
-navigation	El feneri
-navigation	Düdük
-navigation	Can yeleği
-navigation	Yangın söndürücü
-navigation	Gaz maskesi
-navigation	Sedye
-radio	Radyo
-radio	Radyo dalgası
 radio	Elektromanyetik spektrum
-radio	Anten (radyo)
 radio	Frekans modülasyonu
 radio	Haberleşme uydusu
 radio	Telekomünikasyon
-radio	Uydu telefonu
 radio	Mors alfabesi
-radio	SOS
-radio	Telsiz
-radio	Amatör telsizcilik
-radio	İşaret fişeği
-radio	Semafor
-radio	AFAD
-radio	Türk Kızılay
 water-environment	Su kirliliği
 water-environment	Yer altı suyu
-water-environment	Su havzası
-water-environment	Hidroloji
+water-environment	Su bilimi
 water-environment	Sulak alan
-water-environment	Yağmur suyu hasadı
 water-environment	Çevre bilimi
-water-environment	Biyolojik çeşitlilik
-water-environment	Su arıtma
-water-environment	İçme suyu
-water-environment	Sanitasyon
-water-environment	Dezenfeksiyon
-water-environment	Hijyen
-water-environment	Klorlama
-water-environment	Filtrasyon
-water-environment	Ters ozmos
-water-environment	Sabun
-water-environment	El yıkama
-water-environment	Gıda güvenliği
-water-environment	Konserve
+water-environment	Biyoçeşitlilik
 physics-energy	Yenilenebilir enerji
 physics-electricity	Güneş paneli
 physics-electricity	Fotovoltaik
-physics-electricity	Elektrik jeneratörü
 physics-electricity	Transformatör
 physics-electricity	Pil
 physics-motion	Kaldıraç
 physics-motion	Makara
 physics-motion	Basit makine
+earth-processes	Deprem
+earth-processes	Tsunami
+earth-processes	Heyelan
+earth-processes	Çığ
+earth-processes	Yanardağ
+weather	Sel
+weather	Fırtına
+weather	Tropikal siklon
+weather	Kuraklık
+weather	Şimşek ve yıldırım
+navigation	Topoğrafya
+navigation	Seyir
+navigation	Kutup Yıldızı
+shelter-gear	Hayatta kalma
+radio	Radyo
+radio	Radyo dalgaları
+radio	Uydu telefonu
+radio	Telsiz
+radio	Amatör telsizcilik
+water-environment	Yağmur suyu hasadı
+water-environment	Su arıtma
+water-environment	İçme suyu
+water-environment	Sanitasyon
+water-environment	Dezenfektan
+water-environment	Hijyen
+physics-electricity	Elektrik üreteci
+earth-processes	Orman yangını
+earth-processes	Richter ölçeği
+weather	Kar fırtınası
+weather	Dolu
+shelter-gear	Düğüm
+shelter-gear	Çadır
+shelter-gear	Uyku tulumu
+shelter-gear	El feneri
+shelter-gear	Düdük
+safety	Yangın söndürücü
+safety	Gaz maskesi
+shelter-gear	Sedye
+radio	İşaret fişeği
+radio	Semafor
+radio	Afet ve Acil Durum Yönetimi Başkanlığı
+radio	Türk Kızılay
+water-environment	Filtreleme
+water-environment	Sabun
+water-environment	El yıkama
+water-environment	Gıda güvenliği
+water-environment	Konserve
+first-aid	Pansuman
+first-aid	Esmark bandı
+first-aid	Ambulans
+first-aid	Acil tıp teknisyenliği
+first-aid	Boğulma
+first-aid	İlk yardım kiti
+first-aid	Henry Heimlich
+first-aid	Pamuk ped
+first-aid	Hayat Yıldızı
+first-aid	Arı alerjisi
+first-aid	Kalp yetmezliği
+first-aid	Acil servis
+first-aid	Revir
+first-aid	Koma
+first-aid	Yara
+first-aid	SBARR
+first-aid	ZAKA
+first-aid	Karın ağrısı
+first-aid	Tıbbi eldiven
+first-aid	Acil psikiyatri
+first-aid	Angor animi
+first-aid	Acil tıp uzmanı
+first-aid	Digoksin toksisitesi
+first-aid	Anatomik terminoloji
+first-aid	Travma merkezi
+earth-processes	Lav
+earth-processes	Karbonatit
+earth-processes	Andezit
+earth-processes	Çarpma olayları
+earth-processes	Alpin kuşağı
+earth-processes	Batolit
+earth-processes	Dayk
+earth-processes	Lahar
+earth-processes	Çamur volkanı
+earth-processes	Doğal afet
+earth-processes	Ejekta
+earth-processes	Enkaz Akışı
+earth-processes	Büyük magmatik bölge
+earth-processes	Ekstrem hava olayları
+earth-processes	Depremsellik
+earth-processes	Deprem yırtılması
+earth-processes	Zemin sıvılaşması
+earth-processes	Jeomanyetik fırtına
+earth-processes	Deprem fırtınası
+earth-processes	Gregoryit
+earth-processes	Volkanik kaya
+earth-processes	Obsidyen
+earth-processes	Volkanik gaz
+earth-processes	Pasifik ateş çemberi
+earth-processes	Volkanik kış
+earth-processes	Trakit
+earth-processes	Piroklast
+earth-processes	Piroklastik kayaç
+earth-processes	Palagonit
+earth-processes	Riyolit
+earth-processes	Sokulum
+earth-processes	Magma odası
+earth-processes	Volkanik kül
+earth-processes	Püskürük kayaç
+earth-processes	Pozzolana
+earth-processes	Lav tüpü
+earth-processes	Uçucular (gezegen bilimi)
+earth-processes	Sıcak nokta
+earth-processes	Somma yanardağı
+earth-processes	Siklon
+earth-processes	Alçak basınç
+earth-processes	Kar
+earth-processes	Yanartaş
+earth-processes	Gökyüzü
+earth-processes	Evapotranspirasyon
+earth-processes	Oraj
+earth-processes	Rüzgâr yönü
+earth-processes	Wadati-Benioff Bölgesi
+earth-processes	Cephe (meteoroloji)
+earth-processes	Hava kütlesi
+earth-processes	Buharlaşma
+earth-processes	Günlük sıcaklık farkı
+earth-processes	Volkanik patlayıcılık indeksi
+earth-processes	Deniz yüzeyi sıcaklığı
+earth-processes	At enlemleri
+earth-processes	Büyük Beyaz Leke
+earth-processes	Atmosferik nehir
+earth-processes	Kar rulosu
+earth-processes	Yüksek basınç
+earth-processes	Stratosfer
+earth-processes	Sübsidans
+earth-processes	Soğuk siklon
+shelter-gear	Balıkçılık
+shelter-gear	Avcılık
+shelter-gear	Aşçılık
+shelter-gear	Kamuflaj
+shelter-gear	Tente
+shelter-gear	Halat
+shelter-gear	Alpinizm
+shelter-gear	İnsan Doğaya Karşı
+shelter-gear	Kamp
+shelter-gear	Kumaş filtre
+shelter-gear	Gıda dışı ürün
+shelter-gear	Çadır platformu
+shelter-gear	Germe teli
+shelter-gear	Hayatta kalma bıçağı
+shelter-gear	Survivalizm
+shelter-gear	Balık tutma
+shelter-gear	Bushcraft
+shelter-gear	Dağcılık
+shelter-gear	Prusik düğümü
+shelter-gear	Şerpalar
+shelter-gear	Düşme faktörü
+shelter-gear	İrtifa hastalığı
+shelter-gear	Karabina (kanca)
+shelter-gear	The Ashley Book of Knots
+shelter-gear	Köstek
+shelter-gear	Sarkıt bağı
+shelter-gear	Yelkenci bağı
+shelter-gear	Buzul yarığı
+shelter-gear	Jumar
+shelter-gear	Liderli tırmanma
+shelter-gear	Tek ip tekniği
+shelter-gear	Topoğrafik çıkıntı
+shelter-gear	Masif
+shelter-gear	Spor tırmanış
+shelter-gear	Kronik dağ hastalığı
+shelter-gear	Topoğrafik yalıtılma
+shelter-gear	Camadan düğümü
+shelter-gear	Ceviz (düğüm)
+shelter-gear	Çapraz çift düğüm
+shelter-gear	Adi piyan
+shelter-gear	Anele bağı
+shelter-gear	Çift ipte düğme
+shelter-gear	4=0 düğümü
+shelter-gear	Boğucu bağ
+shelter-gear	Çiftçi bağı
+shelter-gear	3 halkalı dizgin düğümü
+shelter-gear	Çapraz sıkıştırma bağı
+shelter-gear	Arap cevizi
+shelter-gear	Atmaca bağı
+shelter-gear	Ayakkabı bağı
+shelter-gear	Barbarişka bağı
+shelter-gear	Demir bağı
+shelter-gear	Çifte düğüm ilmeği
+shelter-gear	Çifte düğüm bağı
+shelter-gear	Dönel kazık bağı
+shelter-gear	Foralı Japon bağı
+shelter-gear	Gerçek aşık düğümü
+shelter-gear	Çifte kazık bağı
+shelter-gear	Dirsekte tek izbarço bağı
+shelter-gear	El incesi cevizi
+shelter-gear	Fener cevizi
+shelter-gear	Çifte patrisa cevizi
+shelter-gear	Filador cevizi
+shelter-gear	Dirsekte adi düğüm
+shelter-gear	Eşkiya bağı
+shelter-gear	Düğüm teorisi
+shelter-gear	İzbarço bağı
+shelter-gear	Japon bağı
+safety	Karşıateş
+safety	Ateş
+safety	Yangın
+safety	Çakmak
+safety	Kibrit
+safety	İtfaiye
+safety	Alev
+safety	Eksplozimetre
+safety	Ateş fırtınası
+safety	Parlayıcılık ve yanıcılık
+safety	Anız yakma
+safety	Köz
+safety	Mavi lav
+safety	İlk insanlar tarafından ateşin kontrolü
+safety	Geri tepme (yangın)
+safety	Ateş çukuru
+safety	Kömür damarı yangını
+safety	Şömine
+safety	Common Criteria
+safety	Bilgi güvenliği
+safety	Barınak
+safety	Yangın güvenliği
+safety	Casusluk
+safety	Enternasyonal turuncu
+safety	Evrak imha makinesi
+safety	Diyafon
+safety	Acil tahliye
+safety	Patlama sınırı
+safety	Alarm izleme merkezi
+safety	Denatonyum benzoat
+safety	Polis
+safety	Karantina
+safety	Sivil savunma
+safety	Kriz
+safety	Karbonmonoksit dedektörü
+safety	Görüntülü diyafon
+safety	Fiziksel güvenlik
+safety	Hareket tespiti
+safety	Güvenlik kurumu
+safety	Uluslararası Üniversiteler Arama Kurtarma Konseyi
+safety	Birleşmiş Milletler İnsani Yardım Koordinasyon Ofisi
+safety	Sivil savunma sireni
+safety	Karartma
+safety	Sivil Savunma Günü
+preparedness	Huzuru Temin Harekâtı
+preparedness	Avrupa Topluluğu İnsani Yardım Bürosu
+preparedness	Aile İçi Şiddet Acil Yardım Hattı
+preparedness	Hümaniteryenizm
+preparedness	Afet ve acil durum yönetimi
+preparedness	Rotaract
+preparedness	İnsani krizler
+preparedness	ReliefWeb
+preparedness	CARE
+preparedness	Katwarn
+preparedness	Taşkın kontrolü
+preparedness	Mültecilere İlişkin Küresel Mutabakat
+preparedness	Küresel Göç Mutabakatı
+preparedness	İnsani yardım
+preparedness	Dünya İnsani Zirvesi
+preparedness	İyi Komşu Operasyonu
+preparedness	Arama-kurtarma
+preparedness	Kolluk kuruluşu
+preparedness	911 (acil telefon numarası)
+preparedness	Yeryüzü Doktorları Türkiye
+preparedness	Kamu güvenliği
+preparedness	112 (acil telefon numarası)
+preparedness	Taşınabilir su arıtma
+preparedness	Jandarma Arama Kurtarma
+preparedness	Westpaket
+preparedness	Topluluk direnci
+preparedness	Save the Children
+preparedness	Sahra hastanesi
+preparedness	Technisches Hilfswerk
+preparedness	Acil Durumlar Bakanlığı (Rusya)
+preparedness	Uluslararası Göç Politikası Geliştirme Merkezi
+preparedness	Acil durum hizmetleri
+preparedness	Toplum merkezi
+preparedness	Temel ihtiyaçlar
+preparedness	Sıkıyönetim
+preparedness	Acil durum
+preparedness	10 Aralık Hareketi
+preparedness	Sivil toplum kuruluşu
+preparedness	Hastane acil kod sistemleri
+preparedness	Avusturya Sosyal Hizmeti
+preparedness	Olağanüstü hâl
+preparedness	ASAIF
+preparedness	Enerji krizi
+preparedness	Alternatif Bilişim Derneği
+preparedness	Tıbbi gözlem
+preparedness	Afet risk azaltma
+preparedness	Ashoka
+preparedness	Association pour la recherche et l'archivage de la mémoire arménienne
+preparedness	Kapanma
+preparedness	Hazırlıkçılık
+preparedness	KBRN
+preparedness	Dünya Saati
+radio	Desibel
+radio	Baz istasyonu
+radio	Dolaşım
+radio	ASN.1
+radio	DVB-H
+radio	Ara frekans
+radio	Dünya İletişim Ödülleri
+radio	ACARS
+radio	AT&T
+radio	Çeşitlilik (telekom)
+radio	Club Nokia
+radio	Burst
+radio	Anten faktörü
+radio	Anten kazancı
+radio	DECT
+radio	Askerî iletişim
+radio	Diversite
+radio	Dijital sinyal
+radio	Başarım ölçüsü
+radio	Kısa dalga radyo
+radio	Ericsson
+radio	Hücre bilgisi
+radio	Hücreler arası geçiş
+radio	Kapsama alanı
+radio	Eşlerarası Kısa İleti
+radio	Loopback
+radio	Enterferans
+radio	EGPRS
+radio	DVB-T
+radio	GSM Association
+radio	El telsizi
+radio	LTE
+radio	Friis denklemi
+radio	LTE Advanced
+radio	İPhone 13
+radio	İPhone 13 Pro
+radio	İstenmeyen yayın
+radio	ESIM
+radio	Oturum Başlatma Protokolü
+radio	Mobil terminal
+radio	Multimedya mesaj
+radio	Modülasyon
+radio	OMAP
+radio	Renk sinyali
+radio	Radyo frekans
+radio	MSISDN
+radio	PDU
+radio	SMS
+radio	SMSC
+radio	Parabolik anten
+radio	Muhabereci
+radio	Telemetri
+radio	Varaktör
+radio	Videofon
+radio	Veri
+radio	Squelch
+radio	Süper yüksek frekans
+radio	Telefonculuk
+radio	Telekonferans
+radio	Uçtan uca şifreleme
+radio	UHF
+radio	VF bant genişliği
+radio	Sofometre
+radio	Starlink
+radio	Telekomünikasyon sistemi
+radio	Veri ağı
+radio	Transponder (uydu iletişimi)
+radio	WiMAX
+radio	ISM
+radio	Yük dağıtımı
+radio	Yayın
+radio	Radyogonyometri
+radio	Havacılıkta iletişim
+water-environment	Saç bakımı
+water-environment	Halk sağlığı
+water-environment	Sterilizasyon (mikrobiyoloji)
+water-environment	Asepsi
+water-environment	Yeşil temizlik
+water-environment	Duş
+water-environment	Köy tuvaleti
+water-environment	Dil temizleyici
+water-environment	Fomit
+water-environment	Dünya Tuvalet Günü
+water-environment	Uyku hijyeni
+water-environment	Arınma ayini
+water-environment	Clelia Duel Mosher
+water-environment	Yüz bakımı
+water-environment	Yıkama
+water-environment	Yıkanma
+water-environment	Mary Mallon
+water-environment	Desalinasyon
+water-environment	Damıtma
+water-environment	Sağlık coğrafyası
+water-environment	Bebek ölümü
+water-environment	Evrensel sağlık hizmeti
+water-environment	Özel araçlarda sigara içme yasakları
+water-environment	Sosyal sağlık
+water-environment	Adet Hijyen Günü
+water-environment	Küresel El Yıkama Günü
+water-environment	Ekran filtresi
+water-environment	Alüminyum sülfat
+water-environment	Kore Hastalık Kontrol ve Önleme Ajansı
+water-environment	Veteriner Halk Sağlığı
+water-environment	Otobezite
+water-environment	Sağlıklı yaşam
+water-environment	Türkiye Sağlıklı Kentler Birliği
+water-environment	HACCP
+water-environment	Ters osmoz
+water-environment	Su temizleme
+water-environment	Nanofiltrasyon
+water-environment	Güvenilir gıdalar
+water-environment	Kritik kontrol noktası
+water-environment	FAT TOM
+water-environment	Gıda güvenliği risk analizi
+water-environment	Ultrafiltrasyon
+water-environment	Flokülasyon
+water-environment	Membran (fizik)
+water-environment	Membran biyoreaktör sistemi
+water-environment	Gıda mikrobiyolojisi
+water-environment	Su analizi
+water-environment	İçme suyu kalite standardı
+water-environment	Geri dönüşüm
+water-environment	Aktif karbon
+water-environment	Atık yönetimi
+water-environment	Elektronik atık
+water-environment	Cam atıklar
+water-environment	Çöp
+water-environment	Çöplük
+water-environment	Çöp kamyonu
+water-environment	Su aktivitesi
+water-environment	Tehlike analizi ve risk bazlı önleyici kontroller
+water-environment	Biyobozunur poşet
+water-environment	Çamur susuzlaştırma
+water-environment	Son kullanma tarihi
+water-environment	Raf ömrü
+water-environment	Atık su
+physics-electricity	Elektrik
+physics-electricity	Elektrot
+physics-electricity	Ayırıcı
+physics-electricity	Avometre
+physics-electricity	Bağıl geçirgenlik
+physics-electricity	Elektrokromizm
+physics-electricity	Endüksiyon ile ısıtma
+physics-electricity	Aşırı yüksek frekans
+physics-electricity	Admittans
+physics-electricity	EROEI
+physics-electricity	Elektrik devresi
+physics-electricity	Devre şeması
+physics-electricity	Elektriksel kutupluluk
+physics-electricity	Elektrik arkı
+physics-electricity	Biyoelektrik
+physics-electricity	Enerji birimleri
+physics-electricity	Alan şiddeti ölçü aleti
+physics-electricity	Elektrik teslimatı
+physics-electricity	Joule yasası
+physics-electricity	Logometre
+physics-electricity	Elektrik direnci ve iletkenliği
+physics-electricity	Elektriksel iletken
+physics-electricity	Kapasite (elektrik)
+physics-electricity	Paralel bağlama
+physics-electricity	İndüksiyon yüzey sertleştirme
+physics-electricity	PMMC
+physics-electricity	İletkenlik (elektrik)
+physics-electricity	Ölçü aleti (elektrik)
+physics-electricity	Kısa devre
+physics-electricity	Güç faktörü
+physics-electricity	Karakteristik empedans
+physics-electricity	Termoelektrik etki
+physics-electricity	Termiyonik emisyon

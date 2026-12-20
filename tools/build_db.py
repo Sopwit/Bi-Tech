@@ -2,6 +2,7 @@
 
 from contextlib import closing
 import csv
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -26,6 +27,7 @@ MAIN_CATEGORIES = (
     ("communication", "İletişim"),
     ("hygiene", "Hijyen ve sanitasyon"),
     ("technical", "Temel teknik bilgiler"),
+    ("stories", "Hikâyeler ve okuma"),
 )
 TOPICS = (
     ("physics-motion", "Hareket ve kuvvet", "technical", "physics", range(2, 7)),
@@ -161,15 +163,15 @@ def load_articles():
                     "publisher": "Bi-Tech Pratik Rehberler",
                     "category": category,
                     "source_url": "https://github.com/Sopwit/Bi-Tech",
-                    "revision_url": f"https://github.com/Sopwit/Bi-Tech#guide-{slug}",
+                    "revision_url": f"urn:bitech:guide:{slug}",
                     "history_url": None,
                     "authors": "Bi-Tech",
                     "revision": "Pratik rehber v1",
-                    "license": "CC BY-SA 4.0",
-                    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                    "license": "Bi-Tech Özgün Rehber (uzman onaylı değildir)",
+                    "license_url": None,
                     "updated_at": "2026-12-20",
                     "retrieved_at": None,
-                    "changes": "Adım adım Türkçe çevrim dışı uygulama rehberi.",
+                    "changes": "Adım adım Türkçe çevrim dışı uygulama rehberi (tools/practical-guides.tsv).",
                     "language": "tr",
                     "risk": "general",
                     "review_status": "editorial",
@@ -193,6 +195,15 @@ def load_approved_emergency_cards():
             raise ValueError(f"Incomplete approved emergency card: {card.get('topic')}")
         if not card["source_url"].startswith("https://"):
             raise ValueError(f"Emergency card source_url must use https: {card['topic']}")
+        for date_key in ("reviewed_at", "expires_at"):
+            try:
+                datetime.strptime(card[date_key], "%Y-%m-%d")
+            except ValueError as exc:
+                raise ValueError(
+                    f"Emergency card {date_key} must use YYYY-MM-DD: {card['topic']}"
+                ) from exc
+        if card["expires_at"] <= card["reviewed_at"]:
+            raise ValueError(f"Emergency card expires_at must be after reviewed_at: {card['topic']}")
         yield card
 
 
@@ -203,6 +214,11 @@ def main() -> None:
         with closing(sqlite3.connect(staged)) as database, database:
             database.executescript("""
                 PRAGMA foreign_keys = ON;
+                PRAGMA user_version = 2;
+                CREATE TABLE db_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                );
                 CREATE TABLE categories (
                     id TEXT PRIMARY KEY NOT NULL,
                     name TEXT NOT NULL,
@@ -273,6 +289,7 @@ def main() -> None:
             category_names.update((key, name) for key, name, _, _, _ in TOPICS)
             seen_titles = set()
             seen_bodies = set()
+            skipped_duplicates = []
             for article in load_articles():
                 title, body = article["title"], article["body"]
                 title_key = turkish_lower(title.strip())
@@ -280,6 +297,7 @@ def main() -> None:
                 if not title.strip() or not body.strip():
                     raise ValueError("Empty published article")
                 if title_key in seen_titles or body_key in seen_bodies:
+                    skipped_duplicates.append(title)
                     continue
                 seen_titles.add(title_key)
                 seen_bodies.add(body_key)
@@ -336,6 +354,44 @@ def main() -> None:
                         "source_revision", "license", "reviewer", "reviewed_at", "expires_at", "review_status",
                     )),
                 )
+            article_count, = database.execute("SELECT COUNT(*) FROM articles").fetchone()
+            chunk_count, = database.execute("SELECT COUNT(*) FROM chunks").fetchone()
+            source_count, = database.execute("SELECT COUNT(*) FROM sources").fetchone()
+            card_count, = database.execute("SELECT COUNT(*) FROM emergency_cards").fetchone()
+            manifest_hash = hashlib.sha256()
+            for rel in (
+                "tools/knowledge.tsv",
+                "tools/wikimedia-general.json",
+                "tools/practical-guides.tsv",
+                "tools/institutional-sources.json",
+                "tools/library-scope.json",
+            ):
+                p = ROOT / rel
+                if p.is_file():
+                    manifest_hash.update(p.read_bytes())
+            database.executemany(
+                "INSERT INTO db_metadata (key, value) VALUES (?, ?)",
+                [
+                    ("schema_version", "2"),
+                    ("content_version", "2026-12-20"),
+                    ("built_at", datetime.now(timezone.utc).isoformat()),
+                    ("source_manifest_sha256", manifest_hash.hexdigest()),
+                    ("article_count", str(article_count)),
+                    ("chunk_count", str(chunk_count)),
+                    ("source_count", str(source_count)),
+                    ("emergency_card_count", str(card_count)),
+                ],
+            )
+            database.execute("ANALYZE")
+        with closing(sqlite3.connect(staged)) as database:
+            database.execute("VACUUM")
+        print(
+            f"Built knowledge.db: {article_count} articles, {chunk_count} chunks, "
+            f"{source_count} sources, {card_count} emergency cards, "
+            f"{len(skipped_duplicates)} skipped duplicates."
+        )
+        if skipped_duplicates:
+            print("Skipped duplicate titles:", ", ".join(skipped_duplicates))
         staged.replace(output)
 
 
