@@ -5,6 +5,7 @@ import csv
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -369,12 +370,18 @@ def main() -> None:
                 p = ROOT / rel
                 if p.is_file():
                     manifest_hash.update(p.read_bytes())
+            source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
+            built_at = (
+                datetime.fromtimestamp(int(source_date_epoch), tz=timezone.utc).isoformat()
+                if source_date_epoch
+                else "2026-12-20T00:00:00+00:00"
+            )
             database.executemany(
                 "INSERT INTO db_metadata (key, value) VALUES (?, ?)",
                 [
                     ("schema_version", "2"),
                     ("content_version", "2026-12-20"),
-                    ("built_at", datetime.now(timezone.utc).isoformat()),
+                    ("built_at", built_at),
                     ("source_manifest_sha256", manifest_hash.hexdigest()),
                     ("article_count", str(article_count)),
                     ("chunk_count", str(chunk_count)),

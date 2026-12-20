@@ -310,7 +310,7 @@ actor KnowledgeStore {
         if words.isEmpty && (!trimmed.isEmpty || passages) { return [] }
 
         let available = passages
-            ? "a.risk = 'general' AND a.record_type = 'article'"
+            ? "a.risk = 'general' AND a.record_type = 'article' AND a.category_id != 'stories'"
             : "(a.risk = 'general' OR a.record_type = 'directory')"
         let sql: String
         if words.isEmpty {

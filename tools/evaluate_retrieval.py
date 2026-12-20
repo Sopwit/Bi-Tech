@@ -85,6 +85,7 @@ def search_passages(database, query, category_id=None):
         JOIN categories cat ON cat.id = a.category_id
         WHERE chunks_fts MATCH ?2
           AND a.risk = 'general' AND a.record_type = 'article'
+          AND a.category_id != 'stories'
           AND a.review_status = 'editorial'
           AND (?1 IS NULL OR cat.id = ?1 OR cat.parent_id = ?1)
         ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
