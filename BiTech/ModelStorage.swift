@@ -164,87 +164,147 @@ actor ModelStorage {
         }
 
         let directory = try directory()
+        let partialURL = directory.appendingPathComponent("\(preset.rawValue).partial")
+        let manager = FileManager.default
+        let existingBytes: Int64 = (try? partialURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let remainingBytes = max(0, preset.bytes - existingBytes)
+
         let capacity = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         if let available = capacity.volumeAvailableCapacityForImportantUsage,
-           available < preset.bytes * 2 {
+           available < remainingBytes + preset.bytes {
             throw ImportError.insufficientSpace
         }
 
-        final class DownloadBridge: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+        // Already fully downloaded to partial file? Verify and activate directly.
+        if existingBytes == preset.bytes {
+            let installed = try install(partialURL, expectedHash: preset.sha256)
+            try? manager.removeItem(at: partialURL)
+            return installed
+        }
+
+        final class ResumableDownloadDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+            let partialURL: URL
             let expectedBytes: Int64
             let onProgress: @Sendable (Double) -> Void
-            var continuation: CheckedContinuation<URL, Error>?
+            var existingBytes: Int64
+            var handle: FileHandle?
+            var continuation: CheckedContinuation<Void, Error>?
             var completed = false
 
-            init(expectedBytes: Int64, onProgress: @escaping @Sendable (Double) -> Void) {
+            init(
+                partialURL: URL,
+                existingBytes: Int64,
+                expectedBytes: Int64,
+                onProgress: @escaping @Sendable (Double) -> Void
+            ) {
+                self.partialURL = partialURL
+                self.existingBytes = existingBytes
                 self.expectedBytes = expectedBytes
                 self.onProgress = onProgress
             }
 
-            func urlSession(
-                _ session: URLSession,
-                downloadTask: URLSessionDownloadTask,
-                didWriteData bytesWritten: Int64,
-                totalBytesWritten: Int64,
-                totalBytesExpectedToWrite: Int64
-            ) {
-                let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedBytes
-                let progress = min(1.0, max(0.0, Double(totalBytesWritten) / Double(total)))
-                onProgress(progress)
+            func finish(_ result: Result<Void, Error>) {
+                try? handle?.close()
+                handle = nil
+                guard !completed else { return }
+                completed = true
+                continuation?.resume(with: result)
             }
 
             func urlSession(
                 _ session: URLSession,
-                downloadTask: URLSessionDownloadTask,
-                didFinishDownloadingTo location: URL
+                dataTask: URLSessionDataTask,
+                didReceive response: URLResponse,
+                completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
             ) {
-                let copy = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("bitech-dl-\(UUID().uuidString).gguf")
+                guard let http = response as? HTTPURLResponse else {
+                    finish(.failure(URLError(.badServerResponse)))
+                    completionHandler(.cancel)
+                    return
+                }
+                let manager = FileManager.default
+                if http.statusCode == 206 {
+                    // Server honored Range header — append to existing .partial file.
+                    do {
+                        let fh = try FileHandle(forWritingTo: partialURL)
+                        try fh.seekToEnd()
+                        handle = fh
+                        onProgress(min(1.0, max(0.0, Double(existingBytes) / Double(expectedBytes))))
+                        completionHandler(.allow)
+                    } catch {
+                        finish(.failure(error))
+                        completionHandler(.cancel)
+                    }
+                } else if http.statusCode == 200 {
+                    // Server sent full body — restart cleanly from byte 0.
+                    existingBytes = 0
+                    manager.createFile(atPath: partialURL.path, contents: nil)
+                    do {
+                        handle = try FileHandle(forWritingTo: partialURL)
+                        onProgress(0)
+                        completionHandler(.allow)
+                    } catch {
+                        finish(.failure(error))
+                        completionHandler(.cancel)
+                    }
+                } else {
+                    finish(.failure(URLError(.badServerResponse)))
+                    completionHandler(.cancel)
+                }
+            }
+
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
                 do {
-                    try FileManager.default.copyItem(at: location, to: copy)
-                    if !completed {
-                        completed = true
-                        continuation?.resume(returning: copy)
-                    }
+                    try handle?.write(contentsOf: data)
+                    existingBytes += Int64(data.count)
+                    onProgress(min(1.0, max(0.0, Double(existingBytes) / Double(expectedBytes))))
                 } catch {
-                    if !completed {
-                        completed = true
-                        continuation?.resume(throwing: error)
-                    }
+                    dataTask.cancel()
+                    finish(.failure(error))
                 }
             }
 
             func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-                if let error, !completed {
-                    completed = true
-                    continuation?.resume(throwing: error)
+                if let error {
+                    finish(.failure(error))
+                } else {
+                    finish(.success(()))
                 }
             }
         }
 
-        let bridge = DownloadBridge(expectedBytes: preset.bytes, onProgress: onProgress)
-        let config = URLSessionConfiguration.background(
-            withIdentifier: "com.sopwit.BiTech.model-download.\(UUID().uuidString)"
+        var request = URLRequest(url: preset.downloadURL)
+        if existingBytes > 0 {
+            request.setValue("bytes=\(existingBytes)-", forHTTPHeaderField: "Range")
+        }
+
+        let delegate = ResumableDownloadDelegate(
+            partialURL: partialURL,
+            existingBytes: existingBytes,
+            expectedBytes: preset.bytes,
+            onProgress: onProgress
         )
-        config.isDiscretionary = false
-        config.sessionSendsLaunchEvents = true
+        let config = URLSessionConfiguration.default
         config.waitsForConnectivity = true
         config.timeoutIntervalForRequest = 60
         config.timeoutIntervalForResource = 7200
         config.allowsExpensiveNetworkAccess = true
-        let session = URLSession(configuration: config, delegate: bridge, delegateQueue: nil)
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        let task = session.downloadTask(with: preset.downloadURL)
-        let tempURL = try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
-                bridge.continuation = continuation
+        let task = session.dataTask(with: request)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                delegate.continuation = continuation
                 task.resume()
             }
         } onCancel: {
             task.cancel()
         }
-        defer { try? FileManager.default.removeItem(at: tempURL) }
-        return try install(tempURL, expectedHash: preset.sha256)
+
+        // Keep .partial if verification fails? No — remove only after hash matches & activates.
+        let installed = try install(partialURL, expectedHash: preset.sha256)
+        try? manager.removeItem(at: partialURL)
+        return installed
     }
 
     func remove() throws {

@@ -90,59 +90,62 @@ class ModelStorage(private val context: Context) {
 
     fun download(preset: ModelPreset, onProgress: (Float) -> Unit): InstalledModel {
         if (!modelsDir.exists()) modelsDir.mkdirs()
-        val stat = StatFs(modelsDir.absolutePath)
-        check(stat.availableBytes >= preset.bytes * 2) {
-            "Modeli indirmek için yeterli boş alan yok (en az 2× dosya boyutu gerekir)."
+        val partialFile = File(modelsDir, "${preset.name}.partial")
+        var existingBytes = if (partialFile.isFile) partialFile.length() else 0L
+        if (existingBytes > preset.bytes) {
+            partialFile.delete()
+            existingBytes = 0L
         }
 
-        val staged = File(modelsDir, "${UUID.randomUUID()}.tmp")
-        try {
+        val stat = StatFs(modelsDir.absolutePath)
+        val remaining = (preset.bytes - existingBytes).coerceAtLeast(0L)
+        check(stat.availableBytes >= remaining + preset.bytes) {
+            "Modeli indirmek için yeterli boş alan yok."
+        }
+
+        if (existingBytes < preset.bytes) {
             val connection = (URL(preset.downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 60_000
                 readTimeout = 60_000
                 instanceFollowRedirects = true
+                if (existingBytes > 0L) {
+                    setRequestProperty("Range", "bytes=$existingBytes-")
+                }
             }
             connection.connect()
-            check(connection.responseCode in 200..299) {
-                "İndirme başarısız oldu (HTTP ${connection.responseCode})."
+            val code = connection.responseCode
+            check(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
+                "İndirme başarısız oldu (HTTP $code)."
             }
-
-            val totalExpected = connection.contentLengthLong.takeIf { it > 0 } ?: preset.bytes
-            val md = MessageDigest.getInstance("SHA-256")
-            var written = 0L
+            val append = (code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L)
+            if (!append) existingBytes = 0L
+            onProgress((existingBytes.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
 
             connection.inputStream.use { input ->
-                val header = ByteArray(4)
-                check(input.read(header) == 4 && String(header, Charsets.UTF_8) == "GGUF") {
-                    "İndirilen dosya geçerli bir GGUF değil."
-                }
-                md.update(header)
-                written += 4
-                FileOutputStream(staged).use { output ->
-                    output.write(header)
+                FileOutputStream(partialFile, append).use { output ->
                     val buffer = ByteArray(1 shl 20)
+                    var written = existingBytes
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
-                        md.update(buffer, 0, read)
                         output.write(buffer, 0, read)
                         written += read
-                        onProgress((written.toFloat() / totalExpected.toFloat()).coerceIn(0f, 1f))
+                        onProgress((written.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
                     }
                     output.fd.sync()
                 }
             }
-            val digest = md.digest().joinToString("") { "%02x".format(it) }
-            check(digest == preset.sha256) {
-                "İndirilen dosya, beklenen SHA-256 değeriyle eşleşmiyor."
-            }
-            if (activeModelFile.exists()) activeModelFile.delete()
-            check(staged.renameTo(activeModelFile)) { "Model dosyası etkinleştirilemedi." }
-            setInstalledPreset(preset)
-            return InstalledModel(bytes = written, sha256 = digest)
-        } finally {
-            if (staged.exists()) staged.delete()
         }
+
+        val digest = computeSha256AndValidateMagic(partialFile)
+        check(digest == preset.sha256) {
+            partialFile.delete()
+            "İndirilen dosya, beklenen SHA-256 değeriyle eşleşmiyor."
+        }
+        if (activeModelFile.exists()) activeModelFile.delete()
+        check(partialFile.renameTo(activeModelFile)) { "Model dosyası etkinleştirilemedi." }
+        setInstalledPreset(preset)
+        return InstalledModel(bytes = activeModelFile.length(), sha256 = digest)
     }
 
     fun install(sourceUri: Uri, expectedHash: String): InstalledModel {
