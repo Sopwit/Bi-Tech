@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Fully offline core; no INTERNET permission is required for search, reading, or local inference. -->
+    <!-- Used only when the user explicitly taps "Modeli indir" in Settings. Core search/reading/inference are 100% offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:label="@string/app_name"

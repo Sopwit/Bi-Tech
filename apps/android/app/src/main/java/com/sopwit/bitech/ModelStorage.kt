@@ -6,6 +6,8 @@ import android.os.StatFs
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -27,6 +29,62 @@ class ModelStorage(private val context: Context) {
 
     fun remove() {
         if (activeModelFile.exists()) activeModelFile.delete()
+    }
+
+    fun downloadRecommended(onProgress: (Float) -> Unit): InstalledModel {
+        if (!modelsDir.exists()) modelsDir.mkdirs()
+        val stat = StatFs(modelsDir.absolutePath)
+        check(stat.availableBytes >= RECOMMENDED_BYTES * 2) {
+            "Modeli indirmek için yeterli boş alan yok (en az 2× dosya boyutu gerekir)."
+        }
+
+        val staged = File(modelsDir, "${UUID.randomUUID()}.tmp")
+        try {
+            val connection = (URL(RECOMMENDED_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 30_000
+                instanceFollowRedirects = true
+            }
+            connection.connect()
+            check(connection.responseCode in 200..299) {
+                "İndirme başarısız oldu (HTTP ${connection.responseCode})."
+            }
+
+            val totalExpected = connection.contentLengthLong.takeIf { it > 0 } ?: RECOMMENDED_BYTES
+            val md = MessageDigest.getInstance("SHA-256")
+            var written = 0L
+
+            connection.inputStream.use { input ->
+                val header = ByteArray(4)
+                check(input.read(header) == 4 && String(header, Charsets.UTF_8) == "GGUF") {
+                    "İndirilen dosya geçerli bir GGUF değil."
+                }
+                md.update(header)
+                written += 4
+                FileOutputStream(staged).use { output ->
+                    output.write(header)
+                    val buffer = ByteArray(1 shl 20)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        md.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                        written += read
+                        onProgress((written.toFloat() / totalExpected.toFloat()).coerceIn(0f, 1f))
+                    }
+                    output.fd.sync()
+                }
+            }
+            val digest = md.digest().joinToString("") { "%02x".format(it) }
+            check(digest == RECOMMENDED_SHA256) {
+                "İndirilen dosya, beklenen SHA-256 değeriyle eşleşmiyor."
+            }
+            if (activeModelFile.exists()) activeModelFile.delete()
+            check(staged.renameTo(activeModelFile)) { "Model dosyası etkinleştirilemedi." }
+            return InstalledModel(bytes = written, sha256 = digest)
+        } finally {
+            if (staged.exists()) staged.delete()
+        }
     }
 
     fun install(sourceUri: Uri, expectedHash: String): InstalledModel {
@@ -117,6 +175,8 @@ class ModelStorage(private val context: Context) {
     }
 
     companion object {
+        const val RECOMMENDED_URL =
+            "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf"
         const val RECOMMENDED_SHA256 =
             "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
         const val RECOMMENDED_BYTES = 1_107_409_472L

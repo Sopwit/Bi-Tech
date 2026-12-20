@@ -485,6 +485,7 @@ private fun SettingsScreen(
 ) {
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf<Float?>(null) }
     var installedBytes by remember { mutableStateOf(modelStorage.installedBytes()) }
     val scope = rememberCoroutineScope()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -543,6 +544,29 @@ private fun SettingsScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
+                            enabled = !busy,
+                            onClick = {
+                                busy = true
+                                downloadProgress = 0f
+                                statusMessage = "Model indiriliyor (Wi-Fi önerilir)..."
+                                scope.launch {
+                                    statusMessage = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            modelStorage.downloadRecommended { p -> downloadProgress = p }
+                                        }.fold(
+                                            onSuccess = {
+                                                installedBytes = it.bytes
+                                                "Model indirildi ve doğrulandı (${it.sha256.take(12)}…)."
+                                            },
+                                            onFailure = { it.message ?: "İndirme hatası" },
+                                        )
+                                    }
+                                    downloadProgress = null
+                                    busy = false
+                                }
+                            },
+                        ) { Text("İndir") }
+                        OutlinedButton(
                             onClick = { filePicker.launch(arrayOf("*/*")) },
                             enabled = !busy,
                         ) { Text(if (installedBytes == null) "GGUF seç" else "Değiştir") }
@@ -572,6 +596,9 @@ private fun SettingsScreen(
                                 },
                             ) { Text("Kaldır") }
                         }
+                    }
+                    downloadProgress?.let { p ->
+                        LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                     }
                     statusMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
                 }

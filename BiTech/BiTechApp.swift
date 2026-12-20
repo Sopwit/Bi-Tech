@@ -1670,6 +1670,7 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var confirmRemove = false
     @State private var operation: Task<Void, Never>?
+    @State private var downloadProgress: Double?
     @State private var message: String?
     @State private var showAdvanced = false
 
@@ -1818,6 +1819,33 @@ struct SettingsView: View {
                     .padding(.leading, 58)
 
                 Button {
+                    downloadModel()
+                } label: {
+                    HStack(spacing: 12) {
+                        iconBadge("arrow.down.circle.fill", color: Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Modeli indir (Wi-Fi)")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(operation == nil ? Color.primary : Color.secondary)
+                            Text("Qwen3 1.7B Q4_K_M (~1,1 GB) · Hugging Face, SHA-256 doğrulamalı.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "arrow.down")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(operation != nil)
+
+                Divider()
+                    .padding(.leading, 58)
+
+                Button {
                     importing = true
                 } label: {
                     HStack(spacing: 12) {
@@ -1848,9 +1876,15 @@ struct SettingsView: View {
                         ProgressView()
                             .controlSize(.small)
                             .frame(width: 34, height: 34)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Model işlemi sürüyor")
-                                .font(.body.weight(.medium))
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let progress = downloadProgress {
+                                Text("İndiriliyor... %\(Int(progress * 100))")
+                                    .font(.body.weight(.medium))
+                                ProgressView(value: progress)
+                            } else {
+                                Text("Model işlemi sürüyor")
+                                    .font(.body.weight(.medium))
+                            }
                         }
                         Spacer(minLength: 8)
                         Button("İptal", role: .cancel) {
@@ -2122,6 +2156,33 @@ struct SettingsView: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 18).strokeBorder(FieldStyle.line, lineWidth: 1)
             }
+    }
+
+    private func downloadModel() {
+        message = nil
+        downloadProgress = 0
+        operation = Task { @MainActor in
+            defer {
+                operation = nil
+                downloadProgress = nil
+            }
+            do {
+                let result = try await ModelStorage.shared.downloadRecommended { progress in
+                    Task { @MainActor in
+                        downloadProgress = progress
+                    }
+                }
+                installedBytes = result.bytes
+                expectedHash = ModelStorage.recommendedSHA256
+                message = "Model indirildi, doğrulandı ve etkinleştirildi."
+            } catch is CancellationError {
+                message = "İndirme iptal edildi."
+            } catch let urlError as URLError where urlError.code == .cancelled {
+                message = "İndirme iptal edildi."
+            } catch {
+                message = error.localizedDescription
+            }
+        }
     }
 
     private func install(_ url: URL) {
