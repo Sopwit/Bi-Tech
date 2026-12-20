@@ -316,7 +316,6 @@ actor KnowledgeStore {
 
     private func search(_ input: String, categoryID: String?, passages: Bool) throws -> [Article] {
         let database = try openDatabase()
-        defer { sqlite3_close(database) }
 
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = Self.searchWords(in: String(trimmed.prefix(128)))
