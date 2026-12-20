@@ -35,11 +35,13 @@ jobs:
           assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
           assert db.execute("PRAGMA user_version").fetchone()[0] == 2
           assert db.execute("SELECT count(*) FROM categories WHERE parent_id IS NULL").fetchone()[0] == 9
-          assert db.execute("SELECT count(*) FROM articles WHERE record_type = 'article'").fetchone()[0] == 598
+          assert db.execute("SELECT count(*) FROM articles WHERE record_type = 'article'").fetchone()[0] == 589
           assert db.execute("SELECT count(*) FROM articles WHERE record_type = 'directory'").fetchone()[0] == 8
-          assert db.execute("SELECT count(*) FROM articles").fetchone()[0] == 606
-          assert db.execute("SELECT count(*) FROM chunks").fetchone()[0] == 695
-          assert db.execute("SELECT count(*) FROM sources").fetchone()[0] == 577
+          assert db.execute("SELECT count(*) FROM articles").fetchone()[0] == 597
+          assert db.execute("SELECT count(*) FROM chunks").fetchone()[0] == 686
+          assert db.execute("SELECT count(*) FROM chunks_fts").fetchone()[0] == 680
+          assert db.execute("SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid JOIN articles a ON a.id = c.article_id WHERE a.category_id = 'stories'").fetchone()[0] == 0
+          assert db.execute("SELECT count(*) FROM sources").fetchone()[0] == 568
           assert db.execute("SELECT count(*) FROM emergency_cards").fetchone()[0] == 0
           for body, digest in db.execute("SELECT body, sha256 FROM chunks"):
               assert hashlib.sha256(body.encode("utf-8")).hexdigest() == digest
