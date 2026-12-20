@@ -39,6 +39,27 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Optional NDK llama.cpp bridge: pass -PLLAMACPP_DIR=/path/to/llama.cpp to enable native inference.
+    val llamaCppDir = providers.gradleProperty("LLAMA_CPP_DIR").orNull
+    if (llamaCppDir != null) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+        defaultConfig {
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DLLAMA_CPP_DIR=$llamaCppDir"
+                }
+            }
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
+        }
+    }
 }
 
 dependencies {

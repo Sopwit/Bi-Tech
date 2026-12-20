@@ -10,7 +10,7 @@ iOS prototipinde (`com.sopwit.BiTech`) doğrulanan tüm mimari, güvenlik ve ver
 | **1 · Güvenlik ve veri çekirdeği** | `SafetyRouter`, `KnowledgeStore` (SQLite FTS5), `RAGEngine`, `BiTechModels`, Türkçe kök/eşanlamlı arama | 1 gün | ✅ Yazıldı |
 | **2 · Arayüz (iOS paritesi)** | `Ana Sayfa`, `Kütüphane`, `Asistan` (kopyala/paylaş/yeniden oluştur), `Acil Bilgi`, `Ayarlar`, `Lisanslar` | 1–1,5 gün | ✅ Yazıldı |
 | **3 · Birim testleri** | `SafetyRouterTest` ve `RAGEngineTest` (karışık niyet, önek negatifleri, hazırlık istisnaları) | Yarım gün | ✅ Yazıldı |
-| **4 · `llama.cpp` NDK + JNI** | `arm64-v8a` CMake/NDK `libllama.so` entegrasyonu, `abort_callback`, Vulkan/CPU geri dönüşü | 1,5–2 gün | ⏳ Bekliyor |
+| **4 · `llama.cpp` NDK + JNI** | `CMakeLists.txt`, `llama_bridge.cpp`, `LlamaBridge.kt`, ProGuard, SAF GGUF import | 1,5–2 gün | ✅ Yazıldı (`-PLLAMA_CPP_DIR` ile etkinleşir) |
 | **5 · Fiziksel cihaz testi ve ölçüm** | Uçak modu, FTS5 uyumluluğu, 20 sorguluk p95/RAM/pil ölçümü, Dynamic Font / TalkBack | 1–1,5 gün | ⏳ Bekliyor |
 
 **Toplam tahmin:** Tek geliştirici ile **5–7 geliştirici günü** (çekirdek kod ve Compose UI iskeleti tamamlandı; kalan süre NDK `llama.cpp` derlemesi ve gerçek Android cihaz ölçümlerine ayrılır).
@@ -26,7 +26,7 @@ iOS prototipinde (`com.sopwit.BiTech`) doğrulanan tüm mimari, güvenlik ve ver
 | `KnowledgeStore.swift` | `KnowledgeStore.kt` | `assets/knowledge.db` kopyalama + salt okunur SQLite FTS5, `turkishStem`, `turkishSynonyms`, örtüşme filtresi |
 | `RAGEngine.swift` | `RAGEngine.kt` | Sohbet odaklı (`strictGroundedOnly = false`) ve katı kaynak modu |
 | `ModelStorage.swift` | `ModelStorage.kt` | `filesDir/models/active.gguf`, 2× boş alan, GGUF magic + SHA-256 doğrulama |
-| `InferenceEngine.swift` | *(Aşama 4: `LlamaBridge.kt` + C++ JNI)* | `llama.cpp` NDK (`arm64-v8a`) ile bağlanacak |
+| `InferenceEngine.swift` | `LlamaBridge.kt` + `src/main/cpp/llama_bridge.cpp` | `llama.cpp` NDK JNI köprüsü (varsayılan stub, `-PLLAMA_CPP_DIR` ile tam çıkarım) |
 | `BiTechTests/` | `src/test/java/com/sopwit/bitech/` | JUnit birim testleri |
 
 ---

@@ -2,6 +2,8 @@ package com.sopwit.bitech.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -153,6 +155,7 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
                     isGenerating = isGenerating,
                     onSetGenerating = { isGenerating = it },
                     store = store,
+                    modelStorage = modelStorage,
                 )
                 selectedTab == MainTab.EMERGENCY -> EmergencyScreen(store = store)
             }
@@ -296,6 +299,7 @@ private fun AssistantScreen(
     isGenerating: Boolean,
     onSetGenerating: (Boolean) -> Unit,
     store: KnowledgeStore,
+    modelStorage: ModelStorage,
 ) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -307,6 +311,10 @@ private fun AssistantScreen(
         if (isGenerating || term.isEmpty()) return
         if (replaceLast && messages.lastOrNull()?.role == ChatRole.ASSISTANT) {
             messages.removeAt(messages.lastIndex)
+        }
+        val history = messages.takeLast(4).joinToString("\n") { msg ->
+            if (msg.role == ChatRole.USER) "Kullanıcı: ${msg.text.take(120)}"
+            else "Asistan: ${(msg.answer?.generatedText ?: msg.text).take(120)}"
         }
         if (!replaceLast) {
             messages.add(ChatMessage(role = ChatRole.USER, text = term))
@@ -322,7 +330,22 @@ private fun AssistantScreen(
                     strictGroundedOnly = strictGroundedOnly,
                     searchPassages = { q, cat -> store.search(q, cat, passages = true) },
                     approvedCards = { region -> store.approvedEmergencyCards(region) },
-                    generateOpen = null, // Connected in Stage 4 (llama.cpp NDK JNI bridge)
+                    generateOpen = if (modelStorage.installedBytes() != null && LlamaBridge.isAvailable) {
+                        { q, ctx ->
+                            val refs = ctx.take(3).joinToString("\n\n") { "Başlık: ${it.title}\n${it.text.take(700)}" }
+                            val userPrompt = buildString {
+                                if (history.isNotBlank()) append("Önceki sohbet bağlamı:\n$history\n\n")
+                                append("Soru: $q")
+                                if (refs.isNotBlank()) append("\n\nİlgili yerel kütüphane kaynakları:\n$refs")
+                            }
+                            LlamaBridge.generate(
+                                modelPath = modelStorage.activeModelFile.absolutePath,
+                                systemPrompt = "Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın. Önceki bağlamı yalnızca ilgiliyse kullan. Nasıl yapılır sorularında somut adımlarla tarif et.",
+                                userPrompt = userPrompt,
+                                maxTokens = 768,
+                            )
+                        }
+                    } else null,
                 )
             }
             messages.add(ChatMessage(role = ChatRole.ASSISTANT, text = result.message, answer = result))
@@ -388,8 +411,14 @@ private fun AssistantScreen(
                 maxLines = 4,
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { send(input) }, enabled = !isGenerating && input.isNotBlank()) {
-                Text("Gönder")
+            if (isGenerating) {
+                Button(onClick = { LlamaBridge.abort() }) {
+                    Text("Durdur")
+                }
+            } else {
+                Button(onClick = { send(input) }, enabled = input.isNotBlank()) {
+                    Text("Gönder")
+                }
             }
         }
     }
@@ -455,8 +484,28 @@ private fun SettingsScreen(
     onOpenLicenses: () -> Unit,
 ) {
     var statusMessage by remember { mutableStateOf<String?>(null) }
-    val installedBytes = remember { modelStorage.installedBytes() }
+    var busy by remember { mutableStateOf(false) }
+    var installedBytes by remember { mutableStateOf(modelStorage.installedBytes()) }
     val scope = rememberCoroutineScope()
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            statusMessage = "Model kopyalanıyor ve doğrulanıyor..."
+            scope.launch {
+                statusMessage = withContext(Dispatchers.IO) {
+                    runCatching { modelStorage.install(uri, ModelStorage.RECOMMENDED_SHA256) }
+                        .fold(
+                            onSuccess = {
+                                installedBytes = it.bytes
+                                "Model kuruldu (${it.sha256.take(12)}…)."
+                            },
+                            onFailure = { it.message ?: "Kurulum hatası" },
+                        )
+                }
+                busy = false
+            }
+        }
+    }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -484,21 +533,45 @@ private fun SettingsScreen(
         }
         item {
             Card {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Yerel model", fontWeight = FontWeight.Medium)
-                    Text(if (installedBytes != null) "Kurulu ($installedBytes bayt)" else "Kurulu değil (Aşama 4: llama.cpp NDK bekleniyor)", style = MaterialTheme.typography.bodySmall)
-                    if (installedBytes != null) {
-                        Button(onClick = {
-                            scope.launch {
-                                statusMessage = withContext(Dispatchers.IO) {
-                                    runCatching { modelStorage.verifyInstalledModel(ModelStorage.RECOMMENDED_SHA256) }
-                                        .fold(
-                                            onSuccess = { "Doğrulandı: ${it.sha256.take(12)}…" },
-                                            onFailure = { it.message ?: "Doğrulama hatası" },
-                                        )
-                                }
-                            }
-                        }) { Text("Doğrula") }
+                    Text(
+                        if (installedBytes != null) "Kurulu ($installedBytes bayt)"
+                        else if (LlamaBridge.isAvailable) "Kurulu değil"
+                        else "Kurulu değil (yerel motor için -PLLAMA_CPP_DIR ile NDK derleyin)",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { filePicker.launch(arrayOf("*/*")) },
+                            enabled = !busy,
+                        ) { Text(if (installedBytes == null) "GGUF seç" else "Değiştir") }
+                        if (installedBytes != null) {
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        statusMessage = withContext(Dispatchers.IO) {
+                                            runCatching { modelStorage.verifyInstalledModel(ModelStorage.RECOMMENDED_SHA256) }
+                                                .fold(
+                                                    onSuccess = { "Doğrulandı: ${it.sha256.take(12)}…" },
+                                                    onFailure = { it.message ?: "Doğrulama hatası" },
+                                                )
+                                        }
+                                        busy = false
+                                    }
+                                },
+                            ) { Text("Doğrula") }
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = {
+                                    modelStorage.remove()
+                                    installedBytes = null
+                                    statusMessage = "Model dosyası kaldırıldı."
+                                },
+                            ) { Text("Kaldır") }
+                        }
                     }
                     statusMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
                 }

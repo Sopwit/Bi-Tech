@@ -1,9 +1,13 @@
 package com.sopwit.bitech
 
 import android.content.Context
+import android.net.Uri
+import android.os.StatFs
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.UUID
 
 data class InstalledModel(
     val bytes: Long,
@@ -12,8 +16,8 @@ data class InstalledModel(
 
 /**
  * Manages app-private GGUF model files with 2x free-space validation,
- * GGUF magic header verification, and streaming SHA-256 verification.
- * Mirrors iOS ModelStorage.
+ * GGUF magic header verification, streaming SHA-256 verification, and
+ * atomic replacement. Mirrors iOS ModelStorage.
  */
 class ModelStorage(private val context: Context) {
     private val modelsDir = File(context.filesDir, "models")
@@ -23,6 +27,65 @@ class ModelStorage(private val context: Context) {
 
     fun remove() {
         if (activeModelFile.exists()) activeModelFile.delete()
+    }
+
+    fun install(sourceUri: Uri, expectedHash: String): InstalledModel {
+        val expected = expectedHash.trim().lowercase()
+        require(expected.length == 64 && expected.all { it in '0'..'9' || it in 'a'..'f' }) {
+            "Kaynağınızın 64 karakterli SHA-256 değerini girin."
+        }
+        if (!modelsDir.exists()) modelsDir.mkdirs()
+
+        val descriptor = context.contentResolver.openAssetFileDescriptor(sourceUri, "r")
+            ?: error("Seçilen dosya açılamadı.")
+        val fileSize = descriptor.length
+        descriptor.close()
+
+        val stat = StatFs(modelsDir.absolutePath)
+        if (fileSize > 0 && stat.availableBytes < fileSize * 2) {
+            error("Modeli aktarmak için yeterli boş alan yok (en az 2× dosya boyutu gerekir).")
+        }
+
+        val staged = File(modelsDir, "${UUID.randomUUID()}.tmp")
+        try {
+            val md = MessageDigest.getInstance("SHA-256")
+            var totalBytes = 0L
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                val header = ByteArray(4)
+                check(input.read(header) == 4 && String(header, Charsets.UTF_8) == "GGUF") {
+                    "Geçerli bir GGUF dosyası seçin."
+                }
+                md.update(header)
+                totalBytes += 4
+                FileOutputStream(staged).use { output ->
+                    output.write(header)
+                    val buffer = ByteArray(1 shl 20)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        md.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                        totalBytes += read
+                    }
+                    output.fd.sync()
+                }
+            } ?: error("Dosya okunamadı.")
+
+            val digest = md.digest().joinToString("") { "%02x".format(it) }
+            check(digest == expected) {
+                "Dosya, beklenen SHA-256 değeriyle eşleşmiyor."
+            }
+
+            if (activeModelFile.exists()) {
+                activeModelFile.delete()
+            }
+            check(staged.renameTo(activeModelFile)) {
+                "Model dosyası etkinleştirilemedi."
+            }
+            return InstalledModel(bytes = totalBytes, sha256 = digest)
+        } finally {
+            if (staged.exists()) staged.delete()
+        }
     }
 
     fun verifyInstalledModel(expectedHash: String? = null): InstalledModel {
