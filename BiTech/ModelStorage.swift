@@ -223,7 +223,12 @@ actor ModelStorage {
         }
 
         let bridge = DownloadBridge(expectedBytes: preset.bytes, onProgress: onProgress)
-        let session = URLSession(configuration: .default, delegate: bridge, delegateQueue: nil)
+        let config = URLSessionConfiguration.default
+        config.waitsForConnectivity = true
+        config.timeoutIntervalForRequest = 60
+        config.timeoutIntervalForResource = 3600
+        config.allowsExpensiveNetworkAccess = true
+        let session = URLSession(configuration: config, delegate: bridge, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let task = session.downloadTask(with: preset.downloadURL)
         let tempURL = try await withTaskCancellationHandler {

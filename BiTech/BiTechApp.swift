@@ -1658,22 +1658,195 @@ private struct FullSourceView: View {
     }
 }
 
+@MainActor
+final class ModelDownloadSession: ObservableObject {
+    static let shared = ModelDownloadSession()
+
+    @Published var isBusy = false
+    @Published var progress: Double?
+    @Published var statusMessage: String?
+    @Published var installedBytes: Int64?
+
+    private var task: Task<Void, Never>?
+    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+
+    private func beginBackgroundWork(keepAwake: Bool) {
+        endBackgroundWork()
+        if keepAwake {
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "BiTechModelOperation") { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.cancel()
+            }
+        }
+    }
+
+    private func endBackgroundWork() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        guard backgroundTaskID != .invalid else { return }
+        let id = backgroundTaskID
+        backgroundTaskID = .invalid
+        UIApplication.shared.endBackgroundTask(id)
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        isBusy = false
+        progress = nil
+        endBackgroundWork()
+    }
+
+    func refreshInstalledBytes() async {
+        do {
+            installedBytes = try await ModelStorage.shared.installedBytes()
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    func download(preset: ModelPreset, onInstalled: @escaping @MainActor (ModelPreset, Int64) -> Void) {
+        guard !isBusy else { return }
+        isBusy = true
+        progress = 0
+        statusMessage = "\(preset.title) indiriliyor..."
+        beginBackgroundWork(keepAwake: true)
+        task = Task { @MainActor [weak self] in
+            defer {
+                if let self {
+                    self.task = nil
+                    self.isBusy = false
+                    self.progress = nil
+                    self.endBackgroundWork()
+                }
+            }
+            do {
+                let result = try await ModelStorage.shared.download(preset: preset) { value in
+                    Task { @MainActor [weak self] in
+                        self?.progress = value
+                    }
+                }
+                self?.installedBytes = result.bytes
+                self?.statusMessage = "\(preset.title) indirildi, doğrulandı ve etkinleştirildi."
+                onInstalled(preset, result.bytes)
+            } catch is CancellationError {
+                self?.statusMessage = "İndirme iptal edildi."
+            } catch let urlError as URLError where urlError.code == .cancelled {
+                self?.statusMessage = "İndirme iptal edildi."
+            } catch {
+                self?.statusMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func install(url: URL, expectedHash: String, preset: ModelPreset, onInstalled: @escaping @MainActor (ModelPreset, Int64) -> Void) {
+        guard !isBusy else { return }
+        isBusy = true
+        progress = nil
+        statusMessage = "Model dosyası doğrulanıyor..."
+        beginBackgroundWork(keepAwake: true)
+        task = Task { @MainActor [weak self] in
+            defer {
+                if let self {
+                    self.task = nil
+                    self.isBusy = false
+                    self.endBackgroundWork()
+                }
+            }
+            do {
+                let result = try await ModelStorage.shared.install(url, expectedHash: expectedHash)
+                self?.installedBytes = result.bytes
+                self?.statusMessage = "Model dosyası kaydedildi."
+                onInstalled(preset, result.bytes)
+            } catch is CancellationError {
+                self?.statusMessage = "Aktarım iptal edildi."
+            } catch {
+                self?.statusMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func verify(expectedHash: String) {
+        guard !isBusy else { return }
+        isBusy = true
+        statusMessage = "Model bütünlüğü kontrol ediliyor..."
+        beginBackgroundWork(keepAwake: false)
+        task = Task { @MainActor [weak self] in
+            defer {
+                if let self {
+                    self.task = nil
+                    self.isBusy = false
+                    self.endBackgroundWork()
+                }
+            }
+            do {
+                let result = try await ModelStorage.shared.verifyInstalledModel(
+                    expectedHash: expectedHash.count == 64 ? expectedHash : nil
+                )
+                self?.installedBytes = result.bytes
+                let shortHash = String(result.sha256.prefix(12))
+                self?.statusMessage = "Model doğrulandı (SHA-256: \(shortHash)…)."
+            } catch is CancellationError {
+                self?.statusMessage = "Doğrulama iptal edildi."
+            } catch {
+                self?.statusMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func remove(onRemoved: @escaping @MainActor () -> Void) {
+        guard !isBusy else { return }
+        isBusy = true
+        task = Task { @MainActor [weak self] in
+            defer {
+                if let self {
+                    self.task = nil
+                    self.isBusy = false
+                }
+            }
+            do {
+                try await ModelStorage.shared.remove()
+                self?.installedBytes = nil
+                self?.statusMessage = "Model dosyası kaldırıldı."
+                onRemoved()
+            } catch {
+                self?.statusMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
 struct SettingsView: View {
     @Binding var useAI: Bool
     @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
-    @State private var installedBytes: Int64?
+    @AppStorage("selectedModelPreset") private var selectedPresetRaw = ModelPreset.qwen3_1_7B.rawValue
+    @AppStorage("installedModelPreset") private var installedPresetRaw = ""
+    @ObservedObject private var modelSession = ModelDownloadSession.shared
     @State private var modelStatusLoading = true
     @State private var articleCount: Int?
     @State private var categoryCount: Int?
     @State private var dbMetadata: [String: String] = [:]
-    @State private var selectedPreset: ModelPreset = .qwen3_1_7B
     @State private var expectedHash = ModelPreset.qwen3_1_7B.sha256
     @State private var importing = false
     @State private var confirmRemove = false
-    @State private var operation: Task<Void, Never>?
-    @State private var downloadProgress: Double?
-    @State private var message: String?
     @State private var showAdvanced = false
+
+    private var selectedPreset: ModelPreset {
+        get { ModelPreset(rawValue: selectedPresetRaw) ?? .qwen3_1_7B }
+        nonmutating set { selectedPresetRaw = newValue.rawValue }
+    }
+
+    private var installedPresetLabel: String {
+        if let preset = ModelPreset(rawValue: installedPresetRaw) {
+            return "Kurulu · \(preset.title)"
+        }
+        if let bytes = modelSession.installedBytes {
+            if bytes == ModelPreset.qwen3_0_6B.bytes { return "Kurulu · Qwen3 0.6B Q4_K_M" }
+            if bytes == ModelPreset.qwen3_1_7B.bytes { return "Kurulu · Qwen3 1.7B Q4_K_M" }
+        }
+        return "Kurulu"
+    }
 
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
@@ -1683,7 +1856,7 @@ struct SettingsView: View {
     }
 
     private var canImport: Bool {
-        operation == nil
+        !modelSession.isBusy
             && expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).count == 64
     }
 
@@ -1693,7 +1866,7 @@ struct SettingsView: View {
                 FieldHero(
                     title: "Cihaz ve gizlilik",
                     detail: "Yerel modeli, bilgi paketini ve uygulama tercihlerini yönet.",
-                    status: modelStatusLoading ? "Model kontrol ediliyor" : installedBytes == nil ? "Kütüphane modu" : "Yerel model kurulu",
+                    status: modelStatusLoading ? "Model kontrol ediliyor" : modelSession.installedBytes == nil ? "Kütüphane modu" : installedPresetLabel,
                     symbol: "lock.shield"
                 ) { EmptyView() }
                 localAISection
@@ -1719,6 +1892,7 @@ struct SettingsView: View {
             Text("Yerel kütüphane ve acil bilgi ekranı çalışmaya devam eder.")
         }
         .task {
+            expectedHash = selectedPreset.sha256
             if let categories = try? await KnowledgeStore.shared.categories(), !Task.isCancelled {
                 let roots = categories.filter { $0.parentID == nil }
                 categoryCount = roots.count
@@ -1728,11 +1902,7 @@ struct SettingsView: View {
                 dbMetadata = meta
             }
             defer { modelStatusLoading = false }
-            do {
-                installedBytes = try await ModelStorage.shared.installedBytes()
-            } catch {
-                message = error.localizedDescription
-            }
+            await modelSession.refreshInstalledBytes()
         }
         .fileImporter(
             isPresented: $importing,
@@ -1740,7 +1910,7 @@ struct SettingsView: View {
         ) { result in
             switch result {
             case .success(let url): install(url)
-            case .failure(let error): message = error.localizedDescription
+            case .failure(let error): modelSession.statusMessage = error.localizedDescription
             }
         }
     }
@@ -1796,18 +1966,18 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     iconBadge(
-                        installedBytes == nil ? "arrow.down.circle" : "checkmark.seal.fill",
-                        color: installedBytes == nil ? Color.secondary : Color.green
+                        modelSession.installedBytes == nil ? "arrow.down.circle" : "checkmark.seal.fill",
+                        color: modelSession.installedBytes == nil ? Color.secondary : Color.green
                     )
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Model durumu")
                             .font(.body.weight(.medium))
-                        Text(modelStatusLoading ? "Kontrol ediliyor" : installedBytes == nil ? "Kurulu değil" : "Kurulu")
+                        Text(modelStatusLoading ? "Kontrol ediliyor" : modelSession.installedBytes == nil ? "Kurulu değil" : installedPresetLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    if let installedBytes {
+                    if let installedBytes = modelSession.installedBytes {
                         Text(ByteCountFormatter.string(fromByteCount: installedBytes, countStyle: .file))
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.secondary)
@@ -1823,14 +1993,14 @@ struct SettingsView: View {
                     Text("Model seçimi")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    Picker("Model seçimi", selection: $selectedPreset) {
+                    Picker("Model seçimi", selection: $selectedPresetRaw) {
                         ForEach(ModelPreset.allCases) { preset in
-                            Text(preset.title).tag(preset)
+                            Text(preset.title).tag(preset.rawValue)
                         }
                     }
                     .pickerStyle(.segmented)
-                    .disabled(operation != nil)
-                    .onChange(of: selectedPreset) {
+                    .disabled(modelSession.isBusy)
+                    .onChange(of: selectedPresetRaw) {
                         expectedHash = selectedPreset.sha256
                     }
                     Text(selectedPreset.subtitle)
@@ -1850,7 +2020,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Modeli indir (Wi-Fi)")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(operation == nil ? Color.primary : Color.secondary)
+                                .foregroundStyle(!modelSession.isBusy ? Color.primary : Color.secondary)
                             Text("\(selectedPreset.title) · SHA-256 doğrulamalı.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -1864,7 +2034,7 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(operation != nil)
+                .disabled(modelSession.isBusy)
 
                 Divider()
                     .padding(.leading, 58)
@@ -1875,10 +2045,10 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         iconBadge("doc.badge.plus", color: Color.accentColor)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(installedBytes == nil ? "GGUF model dosyası seç" : "Model dosyasını değiştir")
+                            Text(modelSession.installedBytes == nil ? "GGUF model dosyası seç" : "Model dosyasını değiştir")
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(canImport ? Color.primary : Color.secondary)
-                            Text("Qwen3 1.7B Q4_K_M · Önerilen dosya SHA-256 ile doğrulanır.")
+                            Text("\(selectedPreset.title) · SHA-256 ile doğrulanır.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1893,7 +2063,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .disabled(!canImport)
 
-                if let operation {
+                if modelSession.isBusy {
                     Divider()
                         .padding(.leading, 58)
                     HStack(spacing: 12) {
@@ -1901,10 +2071,13 @@ struct SettingsView: View {
                             .controlSize(.small)
                             .frame(width: 34, height: 34)
                         VStack(alignment: .leading, spacing: 4) {
-                            if let progress = downloadProgress {
+                            if let progress = modelSession.progress {
                                 Text("İndiriliyor... %\(Int(progress * 100))")
                                     .font(.body.weight(.medium))
                                 ProgressView(value: progress)
+                                Text("İndirme boyunca ekran açık tutulur; menü değiştirebilirsiniz.")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
                             } else {
                                 Text("Model işlemi sürüyor")
                                     .font(.body.weight(.medium))
@@ -1912,14 +2085,14 @@ struct SettingsView: View {
                         }
                         Spacer(minLength: 8)
                         Button("İptal", role: .cancel) {
-                            operation.cancel()
+                            modelSession.cancel()
                         }
                         .font(.subheadline.weight(.medium))
                     }
                     .padding(14)
                 }
 
-                if installedBytes != nil {
+                if modelSession.installedBytes != nil {
                     Divider()
                         .padding(.leading, 58)
                     Button {
@@ -1930,7 +2103,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Doğrula")
                                     .font(.body.weight(.medium))
-                                    .foregroundStyle(operation == nil ? Color.primary : Color.secondary)
+                                    .foregroundStyle(!modelSession.isBusy ? Color.primary : Color.secondary)
                                 Text("Kurulu modelin SHA-256 özetini yeniden kontrol et.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -1941,7 +2114,7 @@ struct SettingsView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(operation != nil)
+                    .disabled(modelSession.isBusy)
 
                     Divider()
                         .padding(.leading, 58)
@@ -1964,12 +2137,12 @@ struct SettingsView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(operation != nil)
+                    .disabled(modelSession.isBusy)
                 }
             }
             .background(cardBackground)
 
-            if let message {
+            if let message = modelSession.statusMessage {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "info.circle")
                         .font(.caption)
@@ -2022,7 +2195,7 @@ struct SettingsView: View {
                         .font(.footnote.monospaced())
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .disabled(operation != nil)
+                        .disabled(modelSession.isBusy)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                         .background(
@@ -2036,10 +2209,10 @@ struct SettingsView: View {
                             .monospacedDigit()
                         Spacer()
                         Button("Varsayılanı kullan") {
-                            expectedHash = ModelStorage.recommendedSHA256
+                            expectedHash = selectedPreset.sha256
                         }
                         .font(.caption.weight(.medium))
-                        .disabled(operation != nil)
+                        .disabled(modelSession.isBusy)
                     }
                 }
                 .padding(14)
@@ -2184,80 +2357,27 @@ struct SettingsView: View {
 
     private func downloadModel() {
         let preset = selectedPreset
-        message = nil
-        downloadProgress = 0
-        operation = Task { @MainActor in
-            defer {
-                operation = nil
-                downloadProgress = nil
-            }
-            do {
-                let result = try await ModelStorage.shared.download(preset: preset) { progress in
-                    Task { @MainActor in
-                        downloadProgress = progress
-                    }
-                }
-                installedBytes = result.bytes
-                expectedHash = preset.sha256
-                message = "\(preset.title) indirildi, doğrulandı ve etkinleştirildi."
-            } catch is CancellationError {
-                message = "İndirme iptal edildi."
-            } catch let urlError as URLError where urlError.code == .cancelled {
-                message = "İndirme iptal edildi."
-            } catch {
-                message = error.localizedDescription
-            }
+        modelSession.download(preset: preset) { installed, _ in
+            installedPresetRaw = installed.rawValue
+            expectedHash = installed.sha256
         }
     }
 
     private func install(_ url: URL) {
-        let hash = expectedHash
-        message = nil
-        operation = Task { @MainActor in
-            defer { operation = nil }
-            do {
-                let result = try await ModelStorage.shared.install(url, expectedHash: hash)
-                installedBytes = result.bytes
-                expectedHash = ModelStorage.recommendedSHA256
-                message = "Model dosyası kaydedildi."
-            } catch is CancellationError {
-                message = "Aktarım iptal edildi."
-            } catch {
-                message = error.localizedDescription
-            }
+        let preset = selectedPreset
+        modelSession.install(url: url, expectedHash: expectedHash, preset: preset) { installed, _ in
+            installedPresetRaw = installed.rawValue
+            expectedHash = installed.sha256
         }
     }
 
     private func verify() {
-        let hash = expectedHash.trimmingCharacters(in: .whitespacesAndNewlines)
-        message = nil
-        operation = Task { @MainActor in
-            defer { operation = nil }
-            do {
-                let result = try await ModelStorage.shared.verifyInstalledModel(
-                    expectedHash: hash.count == 64 ? hash : nil
-                )
-                installedBytes = result.bytes
-                let shortHash = String(result.sha256.prefix(12))
-                message = "Model doğrulandı (SHA-256: \(shortHash)…)."
-            } catch is CancellationError {
-                message = "Doğrulama iptal edildi."
-            } catch {
-                message = error.localizedDescription
-            }
-        }
+        modelSession.verify(expectedHash: expectedHash.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private func remove() {
-        operation = Task { @MainActor in
-            defer { operation = nil }
-            do {
-                try await ModelStorage.shared.remove()
-                installedBytes = nil
-                message = "Model dosyası kaldırıldı."
-            } catch {
-                message = error.localizedDescription
-            }
+        modelSession.remove {
+            installedPresetRaw = ""
         }
     }
 }
