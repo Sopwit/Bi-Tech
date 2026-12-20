@@ -339,11 +339,12 @@ def main() -> None:
                             "INSERT INTO chunks(article_id, section, ordinal, body, sha256) VALUES (?, ?, ?, ?, ?)",
                             (article_id, heading, ordinal, passage, digest),
                         )
-                        database.execute(
-                            "INSERT INTO chunks_fts(rowid, title, section, body, keywords) VALUES (?, ?, ?, ?, ?)",
-                            (cursor.lastrowid, turkish_lower(title), turkish_lower(heading),
-                             turkish_lower(passage), turkish_lower(keywords)),
-                        )
+                        if category != "stories":
+                            database.execute(
+                                "INSERT INTO chunks_fts(rowid, title, section, body, keywords) VALUES (?, ?, ?, ?, ?)",
+                                (cursor.lastrowid, turkish_lower(title), turkish_lower(heading),
+                                 turkish_lower(passage), turkish_lower(keywords)),
+                            )
             for card in load_approved_emergency_cards():
                 database.execute(
                     """INSERT INTO emergency_cards (

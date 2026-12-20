@@ -141,8 +141,7 @@ actor KnowledgeStore {
         let sql = """
             WITH indexed_articles AS (
                 SELECT DISTINCT a.id, a.category_id
-                FROM chunks_fts
-                JOIN chunks c ON c.id = chunks_fts.rowid
+                FROM chunks c
                 JOIN articles a ON a.id = c.article_id
                 WHERE length(trim(c.body)) > 0 AND a.review_status = 'editorial'
                   AND (a.risk = 'general' OR a.record_type = 'directory')
