@@ -53,15 +53,29 @@ struct EmergencyCard: Identifiable, Sendable {
 
 actor KnowledgeStore {
     static let shared = KnowledgeStore()
+    private let databasePath: String?
+
+    init(databasePath: String? = nil) {
+        self.databasePath = databasePath
+    }
 
     private static let questionWords: Set<Substring> = [
-        "nedir", "nasıl", "ne", "demek", "nelerdir", "bir", "ve", "ile", "hakkında", "çalışır"
+        "nedir", "nasıl", "ne", "demek", "nelerdir", "neler", "bir", "ve", "ile", "hakkında",
+        "çalışır", "bana", "söyle", "anlat", "açıkla", "detaylı", "kısa", "bilgi", "ver",
+        "kullanılır", "kullanırım", "kullanacağım", "kullancam", "kullanmak", "kullan",
+        "yapılır", "yaparım", "yapacağım", "yapcam", "yapmak", "işe", "yarar", "neydi",
+        "mi", "mı", "mu", "mü", "için", "gibi", "kadar", "olan", "var", "yok", "bu", "şu", "o",
+        "da", "de", "ta", "te", "ya", "veya", "ama", "fakat", "en", "çok", "daha", "hangi",
+        "hangisi", "nerede", "nereden", "kim", "neden", "niye", "niçin", "bulunur",
+        "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum"
     ]
 
     private static func searchWords(in text: String) -> [Substring] {
         let normalized = text.lowercased(with: Locale(identifier: "tr"))
-        return normalized.split { !$0.isLetter && !$0.isNumber }
-            .filter { !questionWords.contains($0) }
+        let filtered = normalized.split { !$0.isLetter && !$0.isNumber }
+            .filter { $0.count >= 2 && !questionWords.contains($0) }
+        if !filtered.isEmpty { return filtered }
+        return normalized.split { !$0.isLetter && !$0.isNumber }.filter { $0.count >= 2 }
     }
 
     private enum StoreError: Error {
@@ -69,8 +83,14 @@ actor KnowledgeStore {
     }
 
     private func openDatabase() throws -> OpaquePointer {
-        guard let path = Bundle.main.path(forResource: "knowledge", ofType: "db") else {
-            throw StoreError.missingDatabase
+        let path: String
+        if let databasePath {
+            path = databasePath
+        } else {
+            guard let bundled = Bundle.main.path(forResource: "knowledge", ofType: "db") else {
+                throw StoreError.missingDatabase
+            }
+            path = bundled
         }
 
         var database: OpaquePointer?
@@ -217,10 +237,37 @@ actor KnowledgeStore {
                 LEFT JOIN categories parent ON parent.id = category.parent_id
                 WHERE chunks_fts MATCH ?2 AND \(available) AND a.review_status = 'editorial'
                   AND (?1 IS NULL OR category.id = ?1 OR category.parent_id = ?1)
-                ORDER BY bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
+                ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+                         bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
                 """
         }
 
+        let terms = Array(words.prefix(12))
+        if terms.isEmpty {
+            return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: nil, normalizedQuery: nil, passages: passages, hasWords: false)
+        }
+
+        let normalizedQuery = terms.joined(separator: " ")
+        let strict = terms.map { "\"\($0)\"" }.joined(separator: " AND ")
+        let exactMatches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: strict, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
+        if !exactMatches.isEmpty { return exactMatches }
+
+        // Fall back to OR + prefix matching so conversational Turkish questions still hit local sources.
+        let relaxed = terms.map { term in
+            term.count >= 4 ? "\"\(term)\"*" : "\"\(term)\""
+        }.joined(separator: " OR ")
+        return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
+    }
+
+    private func runSearch(
+        database: OpaquePointer,
+        sql: String,
+        categoryID: String?,
+        expression: String?,
+        normalizedQuery: String?,
+        passages: Bool,
+        hasWords: Bool
+    ) throws -> [Article] {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
@@ -233,9 +280,9 @@ actor KnowledgeStore {
             throw StoreError.queryFailed
         }
 
-        if !words.isEmpty {
-            let expression = words.prefix(12).map { "\"\($0)\"" }.joined(separator: " AND ")
-            guard sqlite3_bind_text(statement, 2, expression, -1, transient) == SQLITE_OK else {
+        if let expression, let normalizedQuery {
+            guard sqlite3_bind_text(statement, 2, expression, -1, transient) == SQLITE_OK,
+                  sqlite3_bind_text(statement, 3, normalizedQuery, -1, transient) == SQLITE_OK else {
                 throw StoreError.queryFailed
             }
         }
@@ -279,7 +326,7 @@ actor KnowledgeStore {
                 isSourceDirectory: column(17) == "directory"
             ))
             if passages && articles.count == 5 { return articles }
-            if !passages && !words.isEmpty && articles.count == 20 { return articles }
+            if !passages && hasWords && articles.count == 20 { return articles }
             result = sqlite3_step(statement)
         }
         guard result == SQLITE_DONE else { throw StoreError.queryFailed }

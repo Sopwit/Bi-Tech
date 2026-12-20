@@ -7,6 +7,14 @@ earth-processes	Jeomorfoloji
 earth-processes	Erozyon
 earth-processes	Tortul kayaç
 earth-processes	Yer kabuğu
+earth-processes	Deprem
+earth-processes	Tsunami
+earth-processes	Heyelan
+earth-processes	Çığ
+earth-processes	Fay (jeoloji)
+earth-processes	Yanardağ
+earth-processes	Orman yangını
+earth-processes	Richter ölçeği
 weather	Meteoroloji
 weather	Klimatoloji
 weather	Atmosfer
@@ -17,6 +25,15 @@ weather	Hava basıncı
 weather	Rüzgâr
 weather	Barometre
 weather	Anemometre
+weather	Sel
+weather	Fırtına
+weather	Kasırga
+weather	Hortum
+weather	Kuraklık
+weather	Sıcak hava dalgası
+weather	Yıldırım
+weather	Tipi
+weather	Dolu
 navigation	Harita
 navigation	Pusula
 navigation	Topografya
@@ -27,6 +44,19 @@ navigation	Boylam
 navigation	Rakım
 navigation	Küresel Konumlandırma Sistemi
 navigation	Coğrafi bilgi sistemi
+navigation	Yön bulma
+navigation	Kutup Yıldızı
+navigation	Hayatta kalma
+navigation	Kampçılık
+navigation	Düğüm
+navigation	Çadır
+navigation	Uyku tulumu
+navigation	El feneri
+navigation	Düdük
+navigation	Can yeleği
+navigation	Yangın söndürücü
+navigation	Gaz maskesi
+navigation	Sedye
 radio	Radyo
 radio	Radyo dalgası
 radio	Elektromanyetik spektrum
@@ -36,6 +66,13 @@ radio	Haberleşme uydusu
 radio	Telekomünikasyon
 radio	Uydu telefonu
 radio	Mors alfabesi
+radio	SOS
+radio	Telsiz
+radio	Amatör telsizcilik
+radio	İşaret fişeği
+radio	Semafor
+radio	AFAD
+radio	Türk Kızılay
 water-environment	Su kirliliği
 water-environment	Yer altı suyu
 water-environment	Su havzası
@@ -44,6 +81,18 @@ water-environment	Sulak alan
 water-environment	Yağmur suyu hasadı
 water-environment	Çevre bilimi
 water-environment	Biyolojik çeşitlilik
+water-environment	Su arıtma
+water-environment	İçme suyu
+water-environment	Sanitasyon
+water-environment	Dezenfeksiyon
+water-environment	Hijyen
+water-environment	Klorlama
+water-environment	Filtrasyon
+water-environment	Ters ozmos
+water-environment	Sabun
+water-environment	El yıkama
+water-environment	Gıda güvenliği
+water-environment	Konserve
 physics-energy	Yenilenebilir enerji
 physics-electricity	Güneş paneli
 physics-electricity	Fotovoltaik

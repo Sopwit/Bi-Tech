@@ -11,7 +11,7 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 
 ## Vikipedi ve yeniden üretilebilir veri paketi
 
-`wikimedia-general.json`, Türkçe Vikipedi’den seçilen 45 genel bilgi girişinin editoryal anlık görüntüsüdür. Her giriş için sabit revizyon bağlantısı, katkı geçmişi, revizyon ve edinim tarihi, lisans ve metinde yapılan değişiklikler saklanır. Bu girişler [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) koşullarıyla sunulur. [Wikimedia yeniden kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)
+`wikimedia-general.json`, Türkçe Vikipedi’den seçilen 92 genel bilgi girişinin editoryal anlık görüntüsüdür. Her giriş için sabit revizyon bağlantısı, katkı geçmişi, revizyon ve edinim tarihi, lisans ve metinde yapılan değişiklikler saklanır. Bu girişler [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) koşullarıyla sunulur. [Wikimedia yeniden kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)
 
 1. `tools/wiki-topics.tsv` listesine konu, kategori ve gerekirse üçüncü sütunda `wikibooks` proje anahtarı ekle. Bu liste genel bilgi içindir.
 2. `python3 tools/fetch_wikimedia.py --output /tmp/bitech-candidates.json` komutuyla adayları indir. Adaylar `pending` durumunda çıkar.
@@ -23,19 +23,19 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 | Kategori | Konu yazısı | Kurum bağlantısı |
 | --- | ---: | ---: |
 | İlk yardım | 0 | 3 |
-| Doğal afetler | 7 | 0 |
-| Hayatta kalma | 3 | 0 |
+| Doğal afetler | 31 | 0 |
+| Hayatta kalma | 21 | 0 |
 | Genel güvenlik | 0 | 2 |
 | Afet hazırlığı | 0 | 3 |
-| İletişim | 3 | 0 |
-| Hijyen ve sanitasyon | 3 | 0 |
-| Temel teknik bilgiler | 5 | 0 |
+| İletişim | 14 | 0 |
+| Hijyen ve sanitasyon | 20 | 0 |
+| Temel teknik bilgiler | 61 | 0 |
 
-Genel fizik ve biyoloji örneklerinin kapsam dışındaki kısmı kurulu kütüphaneden çıkarıldı. Afet, yön bulma, çevre, iletişim ve temel ekipmanla doğrudan ilgili 21 yazı kaldı. Önceki editoryal kaynak dosyaları arşiv olarak saklanır.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 92 Türkçe Vikipedi girişi ve 8 resmî kurum bağlantısını (toplam 155 kayıt, 159 pasaj, 126 kaynak) içerir. Böylece afet, hayatta kalma ve hijyenin yanı sıra temel fizik, biyoloji, enerji, iletişim ve yer bilimleri de çevrim dışı olarak aranabilir.
 
 AFAD, Türk Kızılay ve Sağlık Bakanlığı için sekiz kurum kaydı `institutional-sources.json` dosyasındadır. Uygulama kısa Bi-Tech açıklaması ve resmî bağlantıyı saklar. Kurum sayfasının metni kopyalanmaz, kaynak dizini kayıtları RAG adaylarına girmez ve resmî sayfaları açmak internet gerektirir. [AFAD ilk yardım dizini](https://www.afad.gov.tr/ilk-yardim), [Türk Kızılay eğitim merkezleri](https://ilkyardim.org.tr/ilk-yardim-egitim-merkezleri.html), [Sağlık Bakanlığı eğitim duyurusu](https://corumism.saglik.gov.tr/TR-380898/ilk-yardim-egitimlerimiz-devam-ediyor---ilk-yardim-hayat-kurtarir.html)
 
-Kritik konuların dört taslağı `emergency-card-drafts.json` dosyasında bekler. Bu dosya derleme hattının girdisi değildir. Onaylanmış müdahale metni, yetkili uzman incelemesi, kaynak sürümü ve yeniden dağıtım izni, bölge ve geçerlilik tarihi belgelendiğinde ayrı bir yayın kararı alınır. Bu sürümün `emergency_cards` tablosu boştur.
+Kritik konuların 12 taslağı `emergency-card-drafts.json` dosyasında `draft_text` içeriğiyle uzman incelemesini bekler. Bu dosya derleme hattının girdisi değildir. Onaylanmış müdahale metni, yetkili uzman incelemesi, kaynak sürümü, yeniden dağıtım izni, bölge ve geçerlilik tarihi tamamlandığında `tools/emergency-cards-approved.json` üzerinden `build_db.py` ile `emergency_cards` tablosuna yüklenebilir. Bu sürümün `emergency_cards` tablosu boştur.
 
 ## Bölümler ve pasajlar
 

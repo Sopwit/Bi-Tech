@@ -150,6 +150,26 @@ def load_articles():
         }
 
 
+def load_approved_emergency_cards():
+    """Load only fully reviewed, approved emergency cards if the file exists."""
+    approved_path = ROOT / "tools" / "emergency-cards-approved.json"
+    if not approved_path.is_file():
+        return
+    required = (
+        "topic", "language", "region", "approved_text", "source",
+        "source_url", "source_revision", "license", "reviewer",
+        "reviewed_at", "expires_at", "review_status",
+    )
+    for card in json.loads(approved_path.read_text(encoding="utf-8")):
+        if card.get("review_status") != "approved":
+            continue
+        if not all(isinstance(card.get(k), str) and card[k].strip() for k in required):
+            raise ValueError(f"Incomplete approved emergency card: {card.get('topic')}")
+        if not card["source_url"].startswith("https://"):
+            raise ValueError(f"Emergency card source_url must use https: {card['topic']}")
+        yield card
+
+
 def main() -> None:
     output = ROOT / "BiTech" / "knowledge.db"
     with TemporaryDirectory(dir=output.parent) as directory:
@@ -279,6 +299,17 @@ def main() -> None:
                             (cursor.lastrowid, turkish_lower(title), turkish_lower(heading),
                              turkish_lower(passage), turkish_lower(keywords)),
                         )
+            for card in load_approved_emergency_cards():
+                database.execute(
+                    """INSERT INTO emergency_cards (
+                        topic, language, region, approved_text, source, source_url,
+                        source_revision, license, reviewer, reviewed_at, expires_at, review_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    tuple(card[key] for key in (
+                        "topic", "language", "region", "approved_text", "source", "source_url",
+                        "source_revision", "license", "reviewer", "reviewed_at", "expires_at", "review_status",
+                    )),
+                )
         staged.replace(output)
 
 

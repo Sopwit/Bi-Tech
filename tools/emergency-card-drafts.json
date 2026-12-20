@@ -8,6 +8,7 @@
     "review_status": "draft",
     "reviewer": null,
     "approved_text": null,
+    "draft_text": "1. Önce ortam güvenliğini kontrol edin ve 112'yi arayın.\n2. Kanayan bölgeye temiz bir bez veya gazlı bezle kesintisiz, doğrudan basınç uygulayın.\n3. İlk bez kanla ıslanırsa kaldırmayın; üzerine yeni bir bez koyup basıncı sürdürün.\n4. Şiddetli kol/bacak kanamasında doğrudan basınç yetmezse yalnızca eğitimli kişiler turnike uygulamalı ve uygulanan saati not etmelidir.\n5. Yaralıyı sıcak tutun, şok belirtilerini (solukluk, soğuk terleme, hızlı nabız) izleyin ve bilinci kapalıysa ağızdan bir şey vermeyin.",
     "expires_at": null
   },
   {
@@ -19,6 +20,7 @@
     "review_status": "draft",
     "reviewer": null,
     "approved_text": null,
+    "draft_text": "1. Elektrik yaralanmasında kişiye dokunmadan önce elektrik akımını kesin; mümkün değilse yalıtkan bir cisimle teması ayırın ve 112'yi arayın.\n2. Isı yanıklarında yanık bölgeyi en az 15-20 dakika akan serin (buzlu olmayan) su altında tutun.\n3. Takı, saat ve gevşek giysileri şişme başlamadan çıkarın; deriye yapışan giysiyi koparmayın.\n4. Su toplamış kabarcıkları patlatmayın; yanığa diş macunu, yoğurt, yağ veya krem sürmeyin.\n5. Yanık üzerini temiz, yapışmayan nemli bir bezle gevşekçe örtün; geniş/yüz/el/elektrik/kimyasal yanıklarda acil tıbbi yardım alın.",
     "expires_at": null
   },
   {
@@ -30,6 +32,7 @@
     "review_status": "draft",
     "reviewer": null,
     "approved_text": null,
+    "draft_text": "1. Olay yerinin güvenli olduğundan emin olun; gaz veya buhar şüphesinde alanı hemen havalandırıp açık havaya çıkın.\n2. 112'yi arayın; mümkünse zehirlenmeye yol açan maddenin ambalajını veya adını sağlık ekiplerine bildirin.\n3. Özellikle yakıcı madde (çamaşır suyu, asit, deterjan) yutulmuşsa veya kişi bilinçsizse kesinlikle kusturmayın.\n4. Ağızdan süt, yoğurt veya su dahil herhangi bir şey vermeden önce sağlık personelinin yönlendirmesini bekleyin.\n5. Bilinci kapalı ancak solunumu olan kişiyi yan yatış (derlenme) pozisyonuna alın.",
     "expires_at": null
   },
   {
@@ -41,6 +44,103 @@
     "review_status": "draft",
     "reviewer": null,
     "approved_text": null,
+    "draft_text": "1. Yangın alarmını çalıştırın, yüksek sesle çevreyi uyarın ve 112'yi arayın.\n2. Duman yukarıda biriktiğinden eğilerek veya emekleyerek çıkışa ilerleyin; asansörü kesinlikle kullanmayın.\n3. Kapalı bir kapıyı açmadan önce elinizin tersiyle sıcaklığını kontrol edin; sıcaksa açmayın.\n4. Çıkış kapalıysa kapıyı kapatıp altındaki boşlukları ıslak bezle tıkayın ve pencereden yardım çağırın.\n5. Kıyafetler tutuşursa koşmayın: Dur - Yat - Yuvarlan yöntemini uygulayın.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-earthquake",
+    "topic": "Deprem anında ve sonrasında korunma (Çök-Kapan-Tutun)",
+    "source_ids": ["afad-household-plan", "afad-emergency-kit", "kizilay-disaster-management"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Sarsıntı sırasında Çök - Kapan - Tutun: Dizlerinizin üzerine çökün, baş ve boynunuzu kollarınızla koruyarak sağlam bir eşyanın yanında küçülün ve sarsıntı bitene kadar tutunun.\n2. Pencere, cam, ayna, ağır raf, balkon, merdiven ve asansörlerden uzak durun; sarsıntı bitene kadar dışarı koşmayın.\n3. Dışarıdaysanız bina, duvar, direk ve enerji hatlarından uzak açık alana geçin.\n4. Sarsıntı durunca gaz, su ve elektrik vanalarını/şalterlerini kapatın; kibrit veya çakmak yakmayın.\n5. Telefon hatlarını meşgul etmeyin; yalnızca acil durumda 112'yi arayın veya SMS/internet mesajı kullanın. Hasarlı binalara girmeyin, artçı sarsıntılara hazır olun.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-flood",
+    "topic": "Sel ve su baskınında güvenlik",
+    "source_ids": ["afad-household-plan", "kizilay-disaster-management"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Sel uyarısında bodrum ve zemin katları terk edip daha yüksek ve güvenli bir noktaya geçin.\n2. Elektrik akımına kapılma riskine karşı ana şalteri kapatın; ıslak elle elektrikli cihazlara dokunmayın.\n3. Akan sel suyuna yürüyerek veya araçla kesinlikle girmeyin; sığ görünen akıntı araç ve insanları sürükleyebilir.\n4. Dere yatakları, menfezler, alt geçitler ve çukur alanlardan uzak durun.\n5. Sel suyunun temas ettiği yiyecekleri ve kaynağı belirsiz suları tüketmeyin.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-landslide-avalanche",
+    "topic": "Heyelan ve çığ tehlikesi",
+    "source_ids": ["afad-household-plan", "kizilay-disaster-management"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Heyelan belirtisi (zeminde çatlak, eğilen ağaç/direk, bulanıklaşan kaynak suyu, garip yer altı sesi) fark ederseniz yamaçtan ve vadi tabanından hızla uzaklaşın.\n2. Kaçış mümkün değilse kapalı alanda küçülüp başınızı koruyun; heyelan durduktan sonra ikinci kaymalara karşı bölgeye dönmeyin.\n3. Çığ anında yana doğru kaçmaya çalışın; kurtulamazsanız sırt çantası/ekipmandan kurtulup yüzme hareketi yaparak üstte kalmaya çalışın.\n4. Kar altında kalırsanız ağız önünde elinizle bir hava boşluğu oluşturun, sakin kalın ve enerjiyi korumak için gereksiz yere bağırmayın.\n5. Güvenli bölgeye ulaşınca 112'yi arayıp kayıp kişi sayısını ve konumu bildirin.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-tsunami",
+    "topic": "Tsunami uyarısı ve kıyıdan uzaklaşma",
+    "source_ids": ["afad-household-plan", "kizilay-disaster-management"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Kıyı şeridinde güçlü/uzun süren bir deprem hissederseniz veya deniz aniden çekiliyorsa resmî uyarı beklemeden kıyıdan uzaklaşın.\n2. Hızla yüksek araziye veya en az birkaç kat yüksek, sağlam bir binanın üst katlarına çıkın.\n3. İlk dalgadan sonra geri dönmeyin; tsunami birden fazla ve giderek büyüyen dalgalar halinde gelebilir.\n4. Dere ve nehir ağızları dalgaların iç kesimlere ulaşmasını kolaylaştırdığından bu bölgelerden uzak durun.\n5. Resmî makamlar tehlikenin geçtiğini duyurana kadar yüksek ve güvenli noktada kalın.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-choking-cpr",
+    "topic": "Hava yolu tıkanıklığı ve temel yaşam desteği",
+    "source_ids": ["afad-first-aid", "kizilay-first-aid-training", "moh-first-aid-training"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Bilinci açık ve öksürebilen (kısmi tıkanıklık) kişiyi öksürmeye teşvik edin; sırtına vurmayın.\n2. Kişi konuşamıyor, nefes alamıyor veya öksüremiyorsa (tam tıkanıklık) 112'yi aratın ve eğitimli uygulayıcı olarak 5 sırt vuruşu ile 5 karın basısı (Heimlich) uygulayın.\n3. Bilinci kapalı ve normal solunumu olmayan yetişkinde hemen 112'yi aratıp mümkünse OED (otomatik eksternal defibrilatör) isteyin.\n4. Göğüs kemiğinin ortasına dakikada 100-120 hızında, yaklaşık 5-6 cm derinliğinde ritmik göğüs basısı başlatın (güncel uygulama için sertifikalı ilk yardım eğitimi esas alınır).\n5. Sağlık ekipleri devralana veya kişi belirgin yaşam belirtisi gösterene kadar kesintisiz sürdürün.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-hypothermia-heat",
+    "topic": "Hipotermi ve sıcak çarpması",
+    "source_ids": ["afad-first-aid", "moh-first-aid-training"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "Hipotermi (aşırı soğuma):\n1. Kişiyi rüzgârdan ve soğuktan korunan kuru bir yere alın; ıslak giysileri nazikçe çıkarıp kuru ve yalıtkan örtülerle sarın.\n2. Baş ve gövdeyi sıcak tutun; uzuvları sert biçimde ovmayın veya doğrudan sıcak suya sokmayın.\n3. Bilinci açıksa ılık ve şekerli (alkolsüz, kafeinsiz) içecek verin; titremenin durması veya bilinç bulanıklığında 112'yi arayın.\n\nSıcak çarpması:\n1. Kişiyi serin ve gölge bir alana taşıyın, fazla giysileri gevşetin.\n2. Boyun, koltuk altı ve kasık bölgelerine ıslak serin bez uygulayıp hava akımı sağlayın.\n3. Bilinç bulanıklığı, kusma veya yüksek ateş varsa 112'yi arayın; bilinci kapalı kişiye içecek vermeyin.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-water-shelter",
+    "topic": "Afet sonrası güvenli su, barınma ve hijyen",
+    "source_ids": ["afad-emergency-kit", "kizilay-disaster-management"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Şüpheli suyu içmeden önce temiz bir bez/filtreden süzün ve mümkünse en az 1 dakika fokurdayarak kaynatın (yüksek rakımda daha uzun).\n2. Önceliğiniz susuzluğu önlemektir: Günde kişi başı mümkün olan en az 2-3 litre güvenli içme suyu planlayın; deniz suyu veya kirli su içmeyin.\n3. Barınak kurarken rüzgârı kesen, sel/heyelan/düşen dal riski olmayan yüksek ve düz bir zemin seçin; doğrudan soğuk toprak üzerine yatmayın (yalıtım katmanı kullanın).\n4. Yemek öncesi ve tuvalet sonrası elleri sabunla (yoksa alkol bazlı dezenfektanla) temizleyin.\n5. Atıkları su kaynaklarından ve barınma alanından uzak, kapalı şekilde bertaraf edin.",
+    "expires_at": null
+  },
+  {
+    "id": "draft-gas-leak",
+    "topic": "Gaz kaçağı ve karbonmonoksit güvenliği",
+    "source_ids": ["afad-fire", "afad-household-plan"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "draft_text": "1. Gaz kokusu aldığınızda elektrik düğmesine, telefona, kibrit veya çakmağa dokunmayın (kıvılcım patlamaya yol açabilir).\n2. Kapı ve pencereleri açarak ortamı havalandırın, mümkünse ana gaz vanasını kapatın ve binayı hemen terk edin.\n3. Güvenli ve açık alana çıktıktan sonra 187 Doğal Gaz Acil veya 112'yi arayın.\n4. Kapalı alanlarda (çadır, oda, araç) jeneratör, mangal veya kömür sobasını kesinlikle çalıştırmayın (karbonmonoksit kokusuzdur ve öldürücüdür).\n5. Baş ağrısı, baş dönmesi, mide bulantısı hissederseniz herkesi hızla açık havaya çıkarın ve 112'yi arayın.",
     "expires_at": null
   }
 ]
