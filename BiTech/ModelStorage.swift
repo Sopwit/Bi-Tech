@@ -11,6 +11,8 @@ actor ModelStorage {
     static let recommendedSHA256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
     private static let recommendedBytes = 484_220_320
 
+    enum SelectionError: Error { case missingModel }
+
     enum ImportError: LocalizedError {
         case invalidHash, invalidFile, insufficientSpace, changedFile, hashMismatch
 
@@ -43,10 +45,10 @@ actor ModelStorage {
         return try url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
     }
 
-    func selectEvidence(query: String, candidates: [Article]) throws -> [Int]? {
+    func generateAnswer(query: String, evidence: [GroundedClaim]) throws -> [GroundedClaim]? {
         let url = try directory().appendingPathComponent("active.gguf")
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return try InferenceEngine.selectEvidence(modelURL: url, query: query, candidates: candidates)
+        guard FileManager.default.fileExists(atPath: url.path) else { throw SelectionError.missingModel }
+        return try InferenceEngine.generateAnswer(modelURL: url, query: query, evidence: evidence)
     }
 
     func remove() throws {

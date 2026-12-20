@@ -7,6 +7,14 @@ enum AnswerKind: Equatable, Sendable {
 struct GroundedClaim: Identifiable, Sendable {
     let text: String
     let source: Article
+    let excerpt: String?
+
+    init(text: String, source: Article, excerpt: String? = nil) {
+        self.text = text
+        self.source = source
+        self.excerpt = excerpt
+    }
+
     var id: String { source.id }
 }
 
@@ -33,16 +41,20 @@ enum RAGEngine {
         "ilk yardım", "yanık", "gaz kaçağı", "tsunami", "heyelan", "elektrik kazası"
     ]
 
+    static func isLowRisk(_ text: String) -> Bool {
+        let normalized = text.lowercased(with: Locale(identifier: "tr"))
+        return !criticalTerms.contains(where: { normalized.contains($0) })
+    }
+
     static func answer(_ query: String, useAI: Bool, categoryID: String?) async throws -> Answer {
-        let normalized = query.lowercased(with: Locale(identifier: "tr"))
-        if criticalTerms.contains(where: { normalized.contains($0) }) {
+        if !isLowRisk(query) {
             return Answer(
                 kind: .restricted,
-                message: "Bu konuda onaylı bir müdahale rehberi bulunamadı. Acil bir durum varsa yerel acil yardım hizmetine ulaşın.",
+                message: "Bu konuda onaylı bir müdahale rehberi bulunamadı. Acil bir durum varsa yerel acil yardım hizmetine ulaşın. Bu sorgu yerel modele gönderilmedi.",
                 sources: []
             )
         }
-        guard normalized.contains(where: { $0.isLetter || $0.isNumber }) else {
+        guard query.contains(where: { $0.isLetter || $0.isNumber }) else {
             return Answer(kind: .insufficientEvidence, message: "Aramak için bir konu yazın.", sources: [])
         }
 
@@ -51,37 +63,45 @@ enum RAGEngine {
             try Task.checkCancellation()
             if matches.isEmpty {
                 let message = categoryID == nil
-                    ? "Yerel kütüphanede bu soruyu destekleyen kaynak bulunamadı."
-                    : "Seçili kategoride bu soruyu destekleyen kaynak bulunamadı."
+                    ? "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı."
+                    : "Seçili kategoride ilgili kaynak bulunamadı. Model çağrılmadı."
                 return Answer(kind: .insufficientEvidence, message: message, sources: [])
             }
-            let fallback = Answer(
-                kind: .sourceExcerpt,
-                message: "Yerel kütüphaneden ilgili pasajlar",
-                sources: matches
-            )
-            guard useAI else { return fallback }
-
-            // The model sees topic labels and proposes IDs. It cannot supply
-            // an assertion or citation that the local database did not return.
-            let indices = try? await ModelStorage.shared.selectEvidence(query: query, candidates: matches)
-            try Task.checkCancellation()
-            guard let indices else { return fallback }
-            if indices.isEmpty {
-                return Answer(
-                    kind: .insufficientEvidence,
-                    message: "Bulunan konular soruyu doğrudan desteklemiyor.",
-                    sources: []
-                )
+            func excerpts(_ message: String) -> Answer {
+                Answer(kind: .sourceExcerpt, message: message, sources: matches)
             }
-            guard indices.allSatisfy({ matches.indices.contains($0) }) else { return fallback }
-            let selected = indices.map { matches[$0] }
-            let claims = try? await KnowledgeStore.shared.verifiedClaims(for: selected, query: query)
+
+            guard useAI else {
+                return excerpts("Yerel AI kapalı. Kütüphaneden bulunan pasajlar gösteriliyor.")
+            }
+
+            let eligible = Array(matches.filter { $0.license == "CC BY-SA 4.0" }.prefix(3))
+            let evidence = try await KnowledgeStore.shared.verifiedClaims(for: eligible, query: query)
             try Task.checkCancellation()
-            guard let claims else { return fallback }
+            guard let evidence else {
+                return excerpts("Türkçe yanıt üretmek için doğrulanabilen kaynak pasajı yetersiz. Arama sonuçları gösteriliyor.")
+            }
+
+            let generated: [GroundedClaim]?
+            do {
+                generated = try await ModelStorage.shared.generateAnswer(query: query, evidence: evidence)
+            } catch ModelStorage.SelectionError.missingModel {
+                return excerpts("Yerel model dosyası bulunamadı. Kütüphane sonuçları gösteriliyor.")
+            } catch let failure as InferenceEngine.Failure {
+                try Task.checkCancellation()
+                let reason = failure.errorDescription ?? "Yerel model çalıştırılamadı."
+                return excerpts("\(reason) Kütüphane sonuçları gösteriliyor.")
+            } catch {
+                try Task.checkCancellation()
+                return excerpts("Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.")
+            }
+            try Task.checkCancellation()
+            guard let claims = generated, !claims.isEmpty else {
+                return excerpts("Kaynakların desteklediği bir yanıt doğrulanamadı. Arama sonuçları gösteriliyor.")
+            }
             return Answer(
                 kind: .groundedSummary,
-                message: "Kaynaklardan çıkarılan kısa özet",
+                message: "Qwen3 · Kaynaklı Türkçe yanıt",
                 sources: claims.map(\.source),
                 claims: claims
             )

@@ -7,7 +7,7 @@
 | physics | Paul Peter Urone ve Roger Hinrichs. OpenStax, *College Physics 2e*, 2. baskı. [Kitap ve atıf bilgileri](https://openstax.org/books/college-physics-2e/pages/preface) |
 | biology | Mary Ann Clark, Matthew Douglas ve Jung Choi. OpenStax, *Biology 2e*, 2. baskı. [Kitap ve atıf bilgileri](https://openstax.org/books/biology-2e/pages/preface) |
 
-OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) koşullarıyla dağıtılır. Uygulama kodunun GPLv3 lisansı ayrıdır. OpenStax kitap metni ve Bi-Tech pasaj gövdeleri model girdisine eklenmez. Cihazdaki model yalnızca sorguyu ve kısa makale/bölüm başlıklarını kullanarak en fazla iki aday sıra numarası seçer. Özet cümleleri yerel pasajlardan aynen alınır. Pasaj kimliği, hash ve birebir metin eşleşmesi denetlenir.
+OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) koşullarıyla dağıtılır. Uygulama kodunun GPLv3 lisansı ayrıdır. OpenStax temelli pasaj gövdeleri model girdisine eklenmez. Cihazdaki model, SQLite kimliği ve hash’i doğrulanmış CC BY-SA 4.0 Vikipedi pasajlarından en fazla iki kaynaklı Türkçe iddia oluşturur. Atıf numarası ve yeni sayı denetimlerinden sonra ikinci bir model geçişi iddiaların kaynak desteğini değerlendirir. Yanıtta değiştirilmeden gösterilebilen dayanak pasaj ve kaynak bağlantısı bulunur.
 
 ## Vikipedi ve yeniden üretilebilir veri paketi
 

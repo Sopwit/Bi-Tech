@@ -26,6 +26,19 @@ struct BiTechApp: App {
                     .tabItem { Label("Ayarlar", systemImage: "gearshape") }
                     .tag(4)
             }
+            #if DEBUG
+            .task {
+                guard ProcessInfo.processInfo.environment["BITECH_COMPASS_DIAGNOSTIC"] == "1" else { return }
+                do {
+                    let answer = try await RAGEngine.answer("Pusula Nedir", useAI: true, categoryID: nil)
+                    let sources = answer.claims.map { "\($0.source.title): \($0.text)" }.joined(separator: " | ")
+                    let report = "BITECH_RESULT \(answer.kind) \(answer.message) \(sources)\n"
+                    FileHandle.standardError.write(Data(report.utf8))
+                } catch {
+                    FileHandle.standardError.write(Data("BITECH_RESULT cancelled\n".utf8))
+                }
+            }
+            #endif
         }
     }
 }
@@ -287,6 +300,7 @@ struct AssistantView: View {
     var body: some View {
         List {
             Section("Yerel kaynak araması") {
+                LabeledContent("Yerel AI", value: useAI ? "Açık" : "Kapalı")
                 if !categories.isEmpty {
                     LibraryCategoryPicker(categories: categories, selection: $categoryID)
                 }
@@ -300,7 +314,7 @@ struct AssistantView: View {
                     }
                     ProgressView("Yerel kaynaklar aranıyor")
                 } else {
-                    Button("Kaynakları bul", action: search)
+                    Button(useAI ? "Yanıt oluştur" : "Kaynakları bul", action: search)
                         .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -309,7 +323,7 @@ struct AssistantView: View {
                     Text(answer.message)
                     if answer.kind == .groundedSummary {
                         ForEach(answer.claims) { claim in
-                            sourceRow(text: claim.text, source: claim.source)
+                            sourceRow(text: claim.text, source: claim.source, excerpt: claim.excerpt)
                         }
                     } else {
                         ForEach(answer.sources) { source in
@@ -345,10 +359,15 @@ struct AssistantView: View {
         }
     }
 
-    private func sourceRow(text: String, source: Article) -> some View {
+    private func sourceRow(text: String, source: Article, excerpt: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(source.title).font(.headline)
             Text(text)
+            if let excerpt {
+                DisclosureGroup("Dayanak pasaj") {
+                    Text(excerpt).font(.subheadline)
+                }
+            }
             if let passage = source.passage {
                 Text("\(passage.section) · Pasaj \(passage.ordinal)")
                     .font(.caption)
@@ -413,7 +432,7 @@ struct SettingsView: View {
                         fromByteCount: installedBytes, countStyle: .file
                     ))
                 }
-                Text("Qwen3 0.6B GGUF ile Asistan, yerel sonuçlar arasından uygun kaynak pasajını seçebilir.")
+                Text("Qwen3 0.6B GGUF, uygun yerel kaynaklardan Türkçe yanıt oluşturur.")
                     .foregroundStyle(.secondary)
                 TextField("Kaynağın SHA-256 değeri", text: $expectedHash)
                     .textInputAutocapitalization(.never)

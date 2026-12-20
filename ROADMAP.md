@@ -1,7 +1,7 @@
 # Bi-Tech iOS prototip takibi
 
 Kaynak **Bi-Tech iOS Roadmap Rev. 0.3**, 20 Aralık 2026. Depo belgede `Sopwit/Bi-Tech` olarak belirtiliyor. Kod lisansı GPLv3.
-Geliştirme **Aşama 1–5** kapsamında ilerliyor. Yerel Apple Team yapılandırıldı. iPhone 13 eşleştirildi ve Xcode hedefi olarak hazır. Bi-Tech 0.0.1 (build 6) ve Qwen3 modeli iPhone 13’te kurulu. Build 2 ilk açılışı kullanıcı tarafından sorunsuz olarak bildirildi. Yerel çıkarım ve Aşama 6 kabul ölçümleri bekliyor. Testler ertelendi. İlk sprint tahmini **5–7 geliştirici günü**.
+Geliştirme **Aşama 1–5** kapsamında ilerliyor. Yerel Apple Team yapılandırıldı. iPhone 13 eşleştirildi ve Xcode hedefi olarak hazır. Bi-Tech 0.0.1 (build 9) ve Qwen3 modeli iPhone 13’te kurulu. Build 2 ilk açılışı kullanıcı tarafından sorunsuz olarak bildirildi. Yerel çıkarım ve Aşama 6 kabul ölçümleri bekliyor. Testler ertelendi. İlk sprint tahmini **5–7 geliştirici günü**.
 
 Prototip, iPhone 13'te uçak modunda Türkçe kütüphane araması ve düşük riskli sorulara kaynaklı yerel AI yanıtı sunar. Model ve veri cihazda çalışır. Model kaldırıldığında kütüphane ve acil bilgi ekranı kullanılabilir. Kritik sorular uygun uzman onaylı kart veya güvenli yönlendirme alır.
 
@@ -33,7 +33,7 @@ Görevleri kabul ölçütü doğrulanınca işaretle. İlerleme günlüğüne de
 
 - [x] llama.cpp b9180 iOS XCFramework paketini Xcode hedefinde bağlantı ve gömme aşamalarına ekle. Resmî paket indirildi, yayımlanan SHA-256 doğrulandı ve yerel `Vendor` dizinine kuruldu.
 - [ ] iPhone 13 üzerinde imzalı uygulamada XCFramework yüklenmesini doğrula.
-- [x] Qwen3 0.6B Q4_K_M dağıtımının kaynağını, Apache-2.0 lisansını, 484.220.320 bayt boyutunu ve SHA-256 değerini kaydet. Thinking kapalı Qwen3 istemi, 2048 token bağlam ve en fazla iki aday numarası için 12 çıktı tokenı kullan.
+- [x] Qwen3 0.6B Q4_K_M dağıtımının kaynağını, Apache-2.0 lisansını, 484.220.320 bayt boyutunu ve SHA-256 değerini kaydet. Thinking kapalı Qwen3 istemi, 2048 token bağlam ve Türkçe üretim için 140, ayrı doğrulama için 8 çıktı tokenı kullan.
 - [x] Önerilen GGUF dosyasını Mac'e indir, 484.220.320 bayt boyutunu ve yayımlanan SHA-256 değerini doğrula. Dosya `models/Qwen_Qwen3-0.6B-Q4_K_M.gguf` olarak aktarıma hazır.
 - [x] SHA-256 değeri doğrulanmış GGUF dosyasını iPhone 13’te uygulamanın etkin model yolu `Library/Application Support/BiTech/Models/active.gguf` konumuna aktar.
 - [ ] İlk yerel çıkarımı daha sonra doğrula.
@@ -67,12 +67,12 @@ Görevleri kabul ölçütü doğrulanınca işaretle. İlerleme günlüğüne de
 ## 4 — Swift Hard RAG
 
 - [ ] `SafetyRouter` ile kritik ve belirsiz yüksek riskli sorguları üretimden önce yönlendir. Uygun onaylı kart veya güvenli yardım yönlendirmesi göster.
-- [x] FTS5 ile tüm arşivde veya seçili kategoride en fazla beş aday seç. Qwen3 girişini kısa aday başlıklarıyla sınırla, bağlam bütçesini tokenizer ile kontrol et. Sadece geçerli aday numarasını kabul et ve yerel pasajı sun.
-- [x] Modelden en fazla iki aday seçimi al. İlgili pasajlardan kaynaklı kısa özet oluştur ve her iddiaya ayrı kaynak bağla.
-- [ ] Serbest metinle yeniden ifade etme ve anlamsal çıkarım doğrulamasını ayrıca değerlendir.
+- [x] FTS5 ile tüm arşivde veya seçili kategoride en fazla beş aday seç. Üretim bağlamına kimliği ve hash’i doğrulanmış en fazla üç CC BY-SA 4.0 Vikipedi pasajı al. Bağlam bütçesini tokenizer ile sınırla.
+- [x] Yerel modele en fazla iki kaynaklı Türkçe iddia ürettir. Çıktıyı kaynak numarası, sayı desteği ve bağımsız bağlamda ikinci model geçişiyle değerlendir.
+- [ ] Türkçe üretimin ve ikinci model geçişinin doğruluğunu desteklenen ve yetersiz kanıt örnekleriyle ölç.
 - [x] Swift cevap kontratında `groundedSummary`, `sourceExcerpt`, `insufficientEvidence`, `restricted` ve `unavailable` durumlarını kullan. Özet ve kaynak metadatasını yerel pasaj kimliklerine bağla.
 - [ ] Uzman onaylı kartlar sağlandığında asistan için `emergencyCard` cevap akışını bağla.
-- [x] Özet iddialarını kaynak pasajıyla birebir doğrula. Pasaj kimliği, makale bağı, bölüm, sıra ve SHA-256 tutmalıdır. Sayı ve birimleri özgün metinden koru. Doğrulama başarısızsa kaynak pasajlarını göster.
+- [x] Dayanak pasajın kimliğini, makale bağını, bölümünü, sırasını ve SHA-256 değerini yeniden doğrula. Yanıtta yeni sayılara izin verme. İddialar ikinci geçişten onay almazsa üretilen metni gösterme.
 - [ ] Kaynak yok, yanlış ID, çelişki, model kapalı, kritik sorgu ve kaynak içinde talimat bulunan metinlerle regresyonu çalıştır.
 
 ## 5 — SwiftUI ekranları ve güvenlik
@@ -122,3 +122,6 @@ Cihaz ölçümlerine göre Zstd, 1B model karşılaştırması, 1.000+ makale, i
 | 2–5 | Çevrimdışı bilgi kütüphanesi ve MediaWiki hattı | Sekiz ana kategori, 100 yazı, 104 pasaj ve 71 kaynak kaydı tek knowledge.db paketinde. 45 Türkçe Vikipedi girişi editoryal seçim sonrası eklendi. Paket 286.720 bayt. Build 5 iPhone 13’e kuruldu, GGUF korundu. Kritik kart onayı ve uçak modu doğrulaması açık. Uygulama başlatılmadı ve test çalıştırılmadı. |
 | 2–5 | Afet odaklı kaynak dizini | Önceki paketteki 79 kapsam dışı yazı kurulu kütüphaneden çıkarıldı. AFAD, Türk Kızılay ve Sağlık Bakanlığı için 8 kurum bağlantısı eklendi, 21 ilgili konu yazısı kaldı. Dört kritik kart yalnız geliştirme taslağında. Build 6 iPhone 13’e kuruldu ve GGUF korundu. Uygulama başlatılmadı, test yapılmadı. |
 | 0–5 | Tüm bileşenler derlendi | `build_db.py` paketi 21 konu yazısı, 8 kurum bağlantısı ve 29 pasajla doğrulandı. CLI Debug ve Release derlendi, üçer CTest kontrolü geçti. iOS Simulator Debug ve cihaz Release derlemeleri imzasız olarak derlendi. Cihaz testi, ölçüm ve kabul doğrulaması yapılmadı. |
+| 1, 4–5 | Model kullanımı görünür | Asistan AI durumunu, Qwen3 kullanılan özeti ve modelin çağrılmadığı veya başarısız olduğu geri dönüşleri ayrı gösteriyor. CC BY-SA Vikipedi adaylarının kısa pasajları kaynak seçimine dahil. Build 7 iPhone 13’e kuruldu ve GGUF korundu. Uygulama açılmadı, test çalıştırılmadı. |
+| 1, 4–5 | Kaynaklarla Türkçe üretim | Qwen3 doğrulanmış Vikipedi pasajlarından en fazla iki Türkçe iddia üretiyor. Geçersiz kaynak ve yeni sayı uygulama düzeyinde eleniyor. Ayrı bir Qwen3 geçişi iddia desteğini değerlendiriyor. Kaynak ve dayanak pasaj ekranda açılabilir. Build 8 iPhone 13’e kuruldu, GGUF korundu. Uygulama başlatılmadı ve test çalıştırılmadı. |
+| 1, 4 | Model çağrısı hata bildirimi ve geri dönüş | iPhone’daki GGUF geri okunarak beklenen 484.220.320 bayt ve SHA-256 ile eşleştirildi. Küçük giriş batch’leri, üretim ve doğrulama için ayrı bağlamlar, CPU geri dönüşü ve aşamaya özel hata mesajları eklendi. Build 9 kuruldu. Uygulama açılmadı ve çıkarım sorununun giderildiği henüz cihazda doğrulanmadı. |

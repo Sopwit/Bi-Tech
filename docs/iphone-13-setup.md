@@ -1,6 +1,6 @@
 # iPhone 13 hazırlığı
 
-Xcode projesinde otomatik imzalama, `com.sopwit.BiTech` ve yerel Apple Team hazır. iOS 27.3 çalıştıran iPhone 13 Mac'e bağlandı ve CoreDevice eşleştirmesi tamamlandı. Geliştirici Modu açık, cihaz geliştirici hizmetleri etkin ve iPhone 13 Xcode’da BiTech çalıştırma hedefi olarak listeleniyor. Xcode otomatik provisioning ile imzalı Debug derlemesi oluşturdu ve Bi-Tech cihazda `com.sopwit.BiTech` olarak kurulu. Güncel sürüm 0.0.1 (build 6). Geliştirici sertifikası için güven onayını kullanıcı iPhone’dan tamamladı. [Apple cihaz kurulumu](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices), [Geliştirici Modu](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
+Xcode projesinde otomatik imzalama, `com.sopwit.BiTech` ve yerel Apple Team hazır. iOS 27.3 çalıştıran iPhone 13 Mac'e bağlandı ve CoreDevice eşleştirmesi tamamlandı. Geliştirici Modu açık, cihaz geliştirici hizmetleri etkin ve iPhone 13 Xcode’da BiTech çalıştırma hedefi olarak listeleniyor. Xcode otomatik provisioning ile imzalı Debug derlemesi oluşturdu ve Bi-Tech cihazda `com.sopwit.BiTech` olarak kurulu. Güncel sürüm 0.0.1 (build 9). Geliştirici sertifikası için güven onayını kullanıcı iPhone’dan tamamladı. [Apple cihaz kurulumu](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices), [Geliştirici Modu](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
 
 ## Cihazdaki model
 
