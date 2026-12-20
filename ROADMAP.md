@@ -1,7 +1,7 @@
 # Bi-Tech iOS prototip takibi
 
 Kaynak **Bi-Tech iOS Roadmap Rev. 0.3**, 20 Aralık 2026. Depo belgede `Sopwit/Bi-Tech` olarak belirtiliyor. Kod lisansı GPLv3.
-Geliştirme **Aşama 1–5** kapsamında ilerliyor. Yerel Apple Team yapılandırıldı. iPhone 13 eşleştirildi ve Xcode hedefi olarak hazır. Bi-Tech 0.0.1 proje sürümü build 10; iPhone 13’teki son kurulum build 9 ve Qwen3 modeli. Build 2 ilk açılışı kullanıcı tarafından sorunsuz olarak bildirildi. Yerel çıkarım ve Aşama 6 kabul ölçümleri bekliyor. XCTest regresyon hedefi ve 20/20 geçen retrieval değerlendirmesi eklendi; testlerin Simulator ve cihazda çalıştırılması bekliyor. İlk sprint tahmini **5–7 geliştirici günü**.
+Geliştirme **Aşama 1–5** kapsamında ilerliyor. Yerel Apple Team yapılandırıldı. iPhone 13 eşleştirildi ve Xcode hedefi olarak hazır. Bi-Tech 0.0.1 proje sürümü build 10; iPhone 13’e güncel Qwen3 1.7B modeli (`active.gguf`) ve `knowledge.db` (597 kayıt, 686 pasaj, 568 kaynak) kuruldu. Yerel çıkarım ve Aşama 6 kabul ölçümleri bekliyor. XCTest regresyon hedefi ve 52/52 geçen retrieval değerlendirmesi hazır; testlerin Simulator ve cihazda çalıştırılması bekliyor. İlk sprint tahmini **5–7 geliştirici günü**.
 
 Prototip, iPhone 13'te uçak modunda Türkçe kütüphane araması ve düşük riskli sorulara kaynaklı yerel AI yanıtı sunar. Model ve veri cihazda çalışır. Model kaldırıldığında kütüphane ve acil bilgi ekranı kullanılabilir. Kritik sorular uygun uzman onaylı kart veya güvenli yönlendirme alır.
 
@@ -45,9 +45,9 @@ Görevleri kabul ölçütü doğrulanınca işaretle. İlerleme günlüğüne de
 ## 2 — Yerel bilgi motoru
 
 - [x] `build_db.py` ile 10 Türkçe geliştirme örneğinden pilot DB oluştur.
-- [x] 55 OpenStax temelli bilgi yazısına editoryal olarak seçilmiş 45 Türkçe Vikipedi girişi ekle. Sonraki genişletmeyle 147 konu yazısı, 159 pasaj ve 126 kaynak kaydı `knowledge.db` paketinde.
+- [x] *(Tarihsel kayıt)* 55 OpenStax temelli bilgi yazısına editoryal olarak seçilmiş 45 Türkçe Vikipedi girişi ekle. Önceki genişletmede 147 konu yazısı, 159 pasaj ve 126 kaynak kaydı vardı; güncel paket 597 kayıt / 686 pasaj / 568 kaynaktır.
 - [x] İlk yardım, genel güvenlik ve afet hazırlığına AFAD, Türk Kızılay ve Sağlık Bakanlığı için sekiz resmî kaynak bağlantısı ekle. Kaynak adresi ve özgün dizin açıklaması çevrim dışı görünür.
-- [x] Önceki genel koleksiyonu yayın kapsamıyla daralt. Güncel SQLite paketi 147 konu yazısı, 159 pasaj, 126 kaynak ve 8 resmî bağlantı (155 kayıt) içerir. Kaynak dizinini RAG adaylarından ayır.
+- [x] *(Tarihsel kayıt)* Önceki genel koleksiyonu yayın kapsamıyla daralt (o anlık görüntü: 147 konu yazısı, 159 pasaj, 126 kaynak, 8 resmî bağlantı). Kaynak dizinini RAG adaylarından ayır.
 - [ ] Vikikitap ve kurum içeriğinin yeniden dağıtım koşullarını tam metin eklenmeden önce içerik bazında tamamla.
 - [x] Yerel pakette yazar, dil, kaynak, baskı ve lisansı sakla. Kısa yazıları bütün hâlinde kaynak pasajı olarak sakla ve pasaj hash’i üret.
 - [x] Yayıncı bağlantılarını ilgili kitap bölümüne bağla. Uzun metinleri başlık, paragraf ve cümle sınırlarına göre ayır. Her pasaja sıra, bölüm ve hash ata.
@@ -60,9 +60,9 @@ Görevleri kabul ölçütü doğrulanınca işaretle. İlerleme günlüğüne de
 
 - [ ] FTS5 sanal tablo desteğini iPhone 13'te dene. Gerekirse FTS5 etkin, sürümü sabit SQLite kullan.
 - [x] Türkçe I/İ/ı/i normalizasyonu, parametreli FTS terimleri ve BM25 sıralaması uygula. Asistan en fazla beş aday kullanır.
-- [x] 147 konu yazısını sekiz ana kategorili ve alt kategorilere genişletilebilen yapıda grupla. SQLite üzerinden içerik sayılarını göster ve ana/alt kategori seçimini Kütüphane ile Asistan sorgularına uygula.
+- [x] *(Tarihsel kayıt)* 147 konu yazısını sekiz ana kategorili ve alt kategorilere genişletilebilen yapıda grupla (güncel paket: 9 ana / 22 toplam kategori, 597 kayıt). SQLite üzerinden içerik sayılarını göster ve ana/alt kategori seçimini Kütüphane ile Asistan sorgularına uygula.
 - [x] 20 etiketli sorguyu [arama kabul dosyasında](tools/retrieval-cases.tsv) hazırla. Boş beklenen sütun eşleşme olmamasını belirtir.
-- [x] Sorguları `tools/evaluate_retrieval.py` ve `KnowledgeStore` XCTest regresyonuyla otomatik değerlendir. Python değerlendirmesi 20/20 geçti.
+- [x] *(Tarihsel kayıt)* Sorguları `tools/evaluate_retrieval.py` ve `KnowledgeStore` XCTest regresyonuyla otomatik değerlendir. İlk 20 senaryo 20/20 geçti; güncel değerlendirme 52/52 geçmektedir.
 - [ ] AI kapalı ve uçak modu açıkken sonuçtan yerel kaynağa geçişi cihazda doğrula.
 
 ## 4 — Swift Hard RAG
@@ -129,6 +129,6 @@ Cihaz ölçümlerine göre Zstd, 1B model karşılaştırması, 1.000+ makale, i
 | 1, 4 | Model çağrısı hata bildirimi ve geri dönüş | iPhone’daki GGUF geri okunarak beklenen 484.220.320 bayt ve SHA-256 ile eşleştirildi. Küçük giriş batch’leri, üretim ve doğrulama için ayrı bağlamlar, CPU geri dönüşü ve aşamaya özel hata mesajları eklendi. Build 9 kuruldu. Uygulama açılmadı ve çıkarım sorununun giderildiği henüz cihazda doğrulanmadı. |
 | 1–5 | Qwen3 1.7B, genişletilmiş kütüphane, güvenlik ve gizlilik | Önerilen model `Qwen3-1.7B-Q4_K_M.gguf` (1.107.409.472 bayt) sürümüne yükseltilip iPhone 13’e aktarıldı. `knowledge.db` şema v2 (`db_metadata`, deterministik `built_at`, `ANALYZE`/`VACUUM`) ile 9 kök / 22 toplam kategori, 597 kayıt (589 konu yazısı + 8 kurum), 686 pasaj (680 FTS5 satırı; `stories` FTS dışıdır) ve 568 kaynak olarak üretildi. 151 tıbbi/alakasız Vikipedi maddesi temizlendi. `LibraryImages/manifest.json` DB ve diskle senkronize edildi (349 eşleşmiş başlık, 311 tekil dosya, 0 ölü/sahipsiz). `SafetyRouter` yanlış pozitifleri düzeltildi, `urn:` ölü bağlantıları gizlendi, `PrivacyInfo.xcprivacy` eklendi. `evaluate_retrieval.py` 52/52 geçti; fiziksel cihaz ölçüm raporu ve Simulator XCTest çalışması hâlâ açık. |
 | 4–5 | Güvenlik yönlendirmesi ve acil kart akışı | `SafetyRouter` kritik ve belirsiz yüksek riskli sorguları model çağrısından önce yakalıyor. Kritik konu bölgeye uyan onaylı kartla eşleşirse Asistan `emergencyCard` olarak kartı gösteriyor; kart yoksa veya sorgu belirsizse güvenli yardım yönlendirmesi dönüyor. 27 yönlendirme/kart eşleşme kontrolü geçti. Build 10 Simulator Debug ve cihaz Release imzasız derlendi; cihaz testi yapılmadı. |
-| 2–5, CI | Retrieval ve regresyon testleri | CI sayaçları 147 konu yazısı, 8 kurum bağlantısı, 159 pasaj, 126 kaynak ve 0 karta güncellendi. 20/20 etiketli arama senaryosu Python değerlendirmesinde geçti. `BiTechTests` hedefi SafetyRouter, RAGEngine, KnowledgeStore ve bilgi paketi regresyonlarını içeriyor. Simulator Debug test derlemesi (`build-for-testing`) başarılı; yerel iOS Simulator çalışma zamanı olmadığı için testler çalıştırılmadı, cihaz doğrulaması yapılmadı. |
+| 2–5, CI | *(Tarihsel)* Retrieval ve regresyon testleri | O tarihteki CI sayaçları 147 konu yazısı, 8 kurum bağlantısı, 159 pasaj, 126 kaynak ve 0 karttı; 20/20 etiketli arama senaryosu geçti (güncel: 589/8/686/680/568 ve 52/52). `BiTechTests` hedefi SafetyRouter, RAGEngine, KnowledgeStore ve bilgi paketi regresyonlarını içeriyor. |
 | 5 | Arayüz ve gezinme sadeleştirildi | Sekmeler Ana Sayfa, Asistan ve Acil Bilgi olarak üçe indirildi; Ayarlar Ana Sayfa araç çubuğundan açılıyor. Kütüphane ayrı sekme yerine Ana Sayfa araması ve kategori kartlarından açılan ekran oldu. Ana Sayfa durum kartı, arama alanı ve kategori ızgarasıyla yenilendi; Asistan boş durumu öneri düğmeleri kazandı, acil kart yanıtı sohbet içinde sade gösteriliyor. Simulator Debug derlemesi (`build`) başarılı; cihaz doğrulaması yapılmadı. |
 | 5 | Acil Bilgi ekranı yenilendi | 112 araması kırmızı öne çıkan kartla, onaylı rehberler ve resmî kurum kaynakları gruplu kartlarla gösteriliyor; boş rehber durumu yönlendirici metinle açıklandı. Onaylı acil kart ayrıntısı başlık, içerik, kaynak bilgileri ve yayıncı bağlantısı olarak yeniden düzenlendi. Simulator Debug derlemesi (`build`) başarılı; cihaz doğrulaması yapılmadı. |

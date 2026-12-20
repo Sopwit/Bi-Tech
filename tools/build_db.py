@@ -377,11 +377,14 @@ def main() -> None:
                 if source_date_epoch
                 else "2026-12-20T00:00:00+00:00"
             )
+            content_version = os.environ.get("BITECH_CONTENT_VERSION") or (
+                f"{built_at[:10]}-{manifest_hash.hexdigest()[:8]}"
+            )
             database.executemany(
                 "INSERT INTO db_metadata (key, value) VALUES (?, ?)",
                 [
                     ("schema_version", "2"),
-                    ("content_version", "2026-12-20"),
+                    ("content_version", content_version),
                     ("built_at", built_at),
                     ("source_manifest_sha256", manifest_hash.hexdigest()),
                     ("article_count", str(article_count)),
