@@ -29,7 +29,6 @@ python3 tools/install_llama.py
 
 - Bağlam penceresi: `n_ctx = 2048`, `n_batch = 128`, `n_ubatch = 128`, `n_threads = 2`
 - Donanım katmanları: Fiziksel cihazda önce Metal (`n_gpu_layers = 16`), hata durumunda CPU (`n_gpu_layers = 0`, flash attention kapalı) geri dönüşü. Simülatörde doğrudan CPU (`0`).
-- **Sohbet odaklı mod (`generateOpenAnswer`):** Tekrar cezalı örnekleme (`penalties(64, 1.18)`, `top_k(40)`, `top_p(0.9)`, `temp(0.45)`, `dist(42)`), `outputLimit = 360`, her 2 tokenda canlı `onPartial` akışı.
-- **Katı kaynak modu (`generateAnswer`):** Greedy örnekleme, üretim `outputLimit = 180`, bağımsız ikinci doğrulama geçişi `outputLimit = 8`.
+- **Kaynaklı üretim (`generateAnswer`):** Greedy örnekleme, üretim `outputLimit = 180`, bağımsız ikinci doğrulama geçişi `outputLimit = 8`.
 - **İptal ve yaşam döngüsü:** `llama_set_abort_callback` ile aktif `llama_decode` iptal edilebilir. Uygulama arka plana geçince veya bellek uyarısı gelince (`didReceiveMemoryWarningNotification`) çıkarım iptal edilir.
 - Model her sorgu sonunda serbest bırakılır (`defer { llama_model_free(model) }`).

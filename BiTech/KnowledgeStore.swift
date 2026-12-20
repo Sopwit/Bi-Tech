@@ -79,7 +79,8 @@ actor KnowledgeStore {
         "mi", "mı", "mu", "mü", "için", "gibi", "kadar", "olan", "var", "yok", "bu", "şu", "o",
         "da", "de", "ta", "te", "ya", "veya", "ama", "fakat", "en", "çok", "daha", "hangi",
         "hangisi", "nerede", "nereden", "kim", "neden", "niye", "niçin", "bulunur",
-        "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum"
+        "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum",
+        "sadece", "yalnızca", "şimdi", "yapmalıyım", "bulabilirim", "almalıyım", "koymalıyım"
     ]
 
     private static let turkishSuffixes: [String] = [
@@ -94,7 +95,7 @@ actor KnowledgeStore {
         "sına", "sine", "suna", "süne", "sında", "sinde", "sunda", "sünde",
         "nın", "nin", "nun", "nün", "dan", "den", "tan", "ten",
         "yla", "yle", "lar", "ler", "lık", "lik", "luk", "lük",
-        "cam", "cem", "acağım", "eceğim",
+        "cam", "cem", "acağım", "eceğim", "umu", "ümü", "ımı", "imi", "dum", "düm", "di", "dı", "ma", "me", "m",
         "yı", "yi", "yu", "yü", "ya", "ye", "da", "de", "ta", "te",
         "ın", "in", "un", "ün", "na", "ne", "la", "le", "ı", "i", "u", "ü", "a", "e"
     ]
@@ -112,6 +113,7 @@ actor KnowledgeStore {
     }
 
     private static func turkishStem(_ token: Substring) -> String {
+        if ["yakcam", "yakacağım", "yakarım"].contains(token) { return "yak" }
         var word = String(token)
         for _ in 0..<2 {
             var matched = false
@@ -129,10 +131,9 @@ actor KnowledgeStore {
 
     private static func searchWords(in text: String) -> [Substring] {
         let normalized = text.lowercased(with: Locale(identifier: "tr"))
-        let filtered = normalized.split { !$0.isLetter && !$0.isNumber }
+        return normalized.split { !$0.isLetter && !$0.isNumber }
             .filter { $0.count >= 2 && !questionWords.contains($0) }
-        if !filtered.isEmpty { return filtered }
-        return normalized.split { !$0.isLetter && !$0.isNumber }.filter { $0.count >= 2 }
+            .map { $0 == "çakım" ? "çakı" : $0 }
     }
 
     private enum StoreError: Error {
@@ -286,10 +287,12 @@ actor KnowledgeStore {
             SELECT a.title
             FROM articles a
             JOIN categories c ON c.id = a.category_id
+            JOIN sources s ON s.id = a.source_id
             WHERE a.record_type = 'article' AND a.review_status = 'editorial'
+              AND a.risk = 'general' AND a.category_id != 'stories'
               AND (?1 IS NULL OR c.id = ?1 OR c.parent_id = ?1)
-            ORDER BY RANDOM()
-            LIMIT ?2
+            ORDER BY CASE WHEN s.license = 'Bi-Tech Özgün Rehber (uzman onaylı değildir)' THEN 0 ELSE 1 END,
+                     a.id DESC
             """
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -301,21 +304,15 @@ actor KnowledgeStore {
            sqlite3_bind_text(statement, 1, categoryID, -1, transient) != SQLITE_OK {
             throw StoreError.queryFailed
         }
-        guard sqlite3_bind_int(statement, 2, Int32(max(1, limit))) == SQLITE_OK else {
-            throw StoreError.queryFailed
-        }
-
         var prompts: [String] = []
         var result = sqlite3_step(statement)
         while result == SQLITE_ROW {
             try Task.checkCancellation()
             if let bytes = sqlite3_column_text(statement, 0) {
                 let title = String(cString: bytes)
-                let lowered = title.lowercased(with: Locale(identifier: "tr"))
-                if lowered.contains("nasıl") || lowered.contains("sonrası") || lowered.contains("kuralı") || lowered.contains("listesi") || lowered.contains("rehberi") || lowered.contains("senaryosu") {
+                if SafetyRouter.isLowRisk(title) {
                     prompts.append(title)
-                } else {
-                    prompts.append("\(title) nedir?")
+                    if prompts.count == max(1, limit) { return prompts }
                 }
             }
             result = sqlite3_step(statement)
@@ -332,7 +329,11 @@ actor KnowledgeStore {
         try search(input, categoryID: categoryID, passages: true)
     }
 
-    private func search(_ input: String, categoryID: String?, passages: Bool) throws -> [Article] {
+    func article(id: Int64) throws -> Article? {
+        try search("", categoryID: nil, passages: false, articleID: id).first
+    }
+
+    private func search(_ input: String, categoryID: String?, passages: Bool, articleID: Int64? = nil) throws -> [Article] {
         let database = try openDatabase()
 
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -366,6 +367,7 @@ actor KnowledgeStore {
                 LEFT JOIN categories parent ON parent.id = category.parent_id
                 WHERE \(available) AND a.review_status = 'editorial'
                   AND (?1 IS NULL OR category.id = ?1 OR category.parent_id = ?1)
+                  AND (?2 IS NULL OR a.id = ?2)
                 ORDER BY CASE a.record_type WHEN 'directory' THEN 0 ELSE 1 END, a.id LIMIT 1000
                 """
         } else {
@@ -387,7 +389,7 @@ actor KnowledgeStore {
 
         let terms = Array(words.prefix(12))
         if terms.isEmpty {
-            return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: nil, normalizedQuery: nil, passages: passages, hasWords: false)
+            return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: nil, normalizedQuery: nil, passages: passages, hasWords: false, articleID: articleID)
         }
 
         let normalizedQuery = terms.joined(separator: " ")
@@ -395,20 +397,18 @@ actor KnowledgeStore {
         let exactMatches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: strict, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
         if !exactMatches.isEmpty { return exactMatches }
 
-        // Fall back to OR + Turkish stem prefix matching so inflected questions
-        // ("pusulayı nasıl kullancam") reliably retrieve the right local guide.
-        var expanded: [String] = []
-        var seen: Set<String> = []
-        for term in terms {
+        // Browsing can show partial matches, but answers require all concepts.
+        let groups = terms.map { term in
             let raw = String(term)
             let stem = Self.turkishStem(term)
-            for candidate in [stem, raw] {
-                if seen.insert(candidate).inserted {
-                    expanded.append(candidate.count >= 4 ? "\"\(candidate)\"*" : "\"\(candidate)\"")
-                }
+            if passages {
+                guard stem != raw else { return "\"\(raw)\"" }
+                return "(\"\(raw)\" OR \"\(stem)\"*)"
             }
+            let variants = stem == raw ? [raw] : [stem, raw]
+            return "(" + variants.map { $0.count >= 4 ? "\"\($0)\"*" : "\"\($0)\"" }.joined(separator: " OR ") + ")"
         }
-        let relaxed = expanded.joined(separator: " OR ")
+        let relaxed = groups.joined(separator: passages ? " AND " : " OR ")
         return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
     }
 
@@ -419,7 +419,8 @@ actor KnowledgeStore {
         expression: String?,
         normalizedQuery: String?,
         passages: Bool,
-        hasWords: Bool
+        hasWords: Bool,
+        articleID: Int64? = nil
     ) throws -> [Article] {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -438,6 +439,9 @@ actor KnowledgeStore {
                   sqlite3_bind_text(statement, 3, normalizedQuery, -1, transient) == SQLITE_OK else {
                 throw StoreError.queryFailed
             }
+        }
+        if let articleID, sqlite3_bind_int64(statement, 2, articleID) != SQLITE_OK {
+            throw StoreError.queryFailed
         }
 
         func column(_ index: Int32) -> String {

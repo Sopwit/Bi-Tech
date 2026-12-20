@@ -156,15 +156,18 @@ def load_articles():
     guides = tools / "practical-guides.tsv"
     if guides.is_file():
         with guides.open(encoding="utf-8", newline="") as content:
-            for category, title, body in csv.reader(content, delimiter="\t"):
+            for category, title, body, *references in csv.reader(content, delimiter="\t"):
                 slug = hashlib.sha256(title.encode("utf-8")).hexdigest()[:10]
+                reference, = references or [None]
+                if reference and not reference.startswith("https://"):
+                    raise ValueError(f"Invalid reference for {title}")
                 yield {
                     "title": title,
                     "body": body.replace("\\n", "\n"),
                     "publisher": "Bi-Tech Pratik Rehberler",
                     "category": category,
-                    "source_url": "https://github.com/Sopwit/Bi-Tech",
-                    "revision_url": f"urn:bitech:guide:{slug}",
+                    "source_url": reference or "https://github.com/Sopwit/Bi-Tech",
+                    "revision_url": reference or f"urn:bitech:guide:{slug}",
                     "history_url": None,
                     "authors": "Bi-Tech",
                     "revision": "Pratik rehber v1",

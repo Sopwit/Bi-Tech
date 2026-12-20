@@ -22,17 +22,17 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 
 | Kategori | Toplam kayıt |
 | --- | ---: |
-| İlk yardım | 47 |
-| Doğal afetler | 93 |
-| Hayatta kalma | 100 |
-| Genel güvenlik | 58 |
-| Afet hazırlığı | 73 |
-| İletişim | 88 |
-| Hijyen ve sanitasyon | 94 |
-| Temel teknik bilgiler | 95 |
+| İlk yardım | 7 |
+| Doğal afetler | 90 |
+| Hayatta kalma | 96 |
+| Genel güvenlik | 49 |
+| Afet hazırlığı | 70 |
+| İletişim | 84 |
+| Hijyen ve sanitasyon | 78 |
+| Temel teknik bilgiler | 92 |
 | Hikâyeler ve okuma | 11 |
 
-Güncel SQLite paketi 55 OpenStax kavram özeti, 495 Türkçe Vikipedi girişi, 34 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`), 11 özgün okuma metni ve 8 resmî kurum bağlantısını içerir. Toplam **603 kayıt**, **719 pasaj**, **682 FTS5 satırı**, **574 kaynak** ve **9 ana / 13 alt kategori** vardır. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi `chunks_fts` indeksinden tamamen hariç tutulur (0 satır). `BiTech/LibraryImages/manifest.json` DB ve diskle senkronizedir (**349** eşleşmiş başlık, **311** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Tıbbi müdahale ve alakasız toplam 151 Vikipedi maddesi paketten çıkarılmıştır.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 465 Türkçe Vikipedi girişi, 38 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`), 11 özgün okuma metni ve 8 resmî kurum bağlantısını içerir. Toplam **577 kayıt**, **685 pasaj**, **648 FTS5 satırı**, **548 kaynak** ve **9 ana / 13 alt kategori** vardır. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi `chunks_fts` indeksinden tamamen hariç tutulur (0 satır). `BiTech/LibraryImages/manifest.json` DB ve diskle senkronizedir (**330** eşleşmiş başlık, **292** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Bu incelemede başlık, kategori ve kaynak dağılımı tarandı. Afet hazırlığına katkısı düşük veya uzman incelemesi gerektiren 30 Vikipedi maddesi yayın kapsamından çıkarıldı. Kaynak anlık görüntüsü depoda korunuyor. Pratik rehberlerde dört hazırlık konusu eklendi ve seçili yüksek etkili ifadeler birincil kaynaklara göre düzeltildi.
 
 [Okuma kitaplığı](reading-library.md) beş öykü, iki deneme, bir gezi yazısı, bir mektup, bir bilim yazısı ve bir anlatının tam metnini içerir. Her birinci seviye başlık bir metnin başlangıcıdır. İçerik uygulama paketine dâhildir ve yerel okuyucuda açılır.
 

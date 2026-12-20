@@ -1,7 +1,7 @@
 import Foundation
 
 enum AnswerKind: Equatable, Sendable {
-    case groundedSummary, generalAI, sourceExcerpt, insufficientEvidence, emergencyCard, restricted, unavailable
+    case groundedSummary, sourceExcerpt, insufficientEvidence, emergencyCard, restricted, unavailable
 }
 
 struct GroundedClaim: Identifiable, Sendable {
@@ -24,22 +24,19 @@ struct Answer: Sendable {
     let sources: [Article]
     let claims: [GroundedClaim]
     let emergencyCard: EmergencyCard?
-    let generatedText: String?
 
     init(
         kind: AnswerKind,
         message: String,
         sources: [Article],
         claims: [GroundedClaim] = [],
-        emergencyCard: EmergencyCard? = nil,
-        generatedText: String? = nil
+        emergencyCard: EmergencyCard? = nil
     ) {
         self.kind = kind
         self.message = message
         self.sources = sources
         self.claims = claims
         self.emergencyCard = emergencyCard
-        self.generatedText = generatedText
     }
 }
 
@@ -48,18 +45,12 @@ enum RAGEngine {
         _ query: String,
         useAI: Bool,
         categoryID: String?,
-        history: String? = nil,
-        strictGroundedOnly: Bool = true,
-        onPartial: (@Sendable (String) -> Void)? = nil
+        history: String? = nil
     ) async throws -> Answer {
         try await answer(
             query, useAI: useAI, categoryID: categoryID, store: .shared,
-            strictGroundedOnly: strictGroundedOnly,
             generate: { query, evidence in
                 try await ModelStorage.shared.generateAnswer(query: query, evidence: evidence, history: history)
-            },
-            generateOpen: { query, context in
-                try await ModelStorage.shared.generateOpenAnswer(query: query, context: context, history: history, onPartial: onPartial)
             }
         )
     }
@@ -69,11 +60,7 @@ enum RAGEngine {
         useAI: Bool,
         categoryID: String?,
         store: KnowledgeStore,
-        strictGroundedOnly: Bool = true,
-        generate: @escaping @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]?,
-        generateOpen: @escaping @Sendable (String, [Article]) async throws -> String? = { query, context in
-            try await ModelStorage.shared.generateOpenAnswer(query: query, context: context)
-        }
+        generate: @escaping @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]?
     ) async throws -> Answer {
         switch SafetyRouter.route(query) {
         case .emergency(let topic):
@@ -92,7 +79,7 @@ enum RAGEngine {
         do {
             let matches = try await store.searchPassages(query, categoryID: categoryID)
             try Task.checkCancellation()
-            if matches.isEmpty {
+            guard let first = matches.first else {
                 let message = categoryID == nil
                     ? "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı."
                     : "Seçili kategoride ilgili kaynak bulunamadı. Model çağrılmadı."
@@ -102,37 +89,18 @@ enum RAGEngine {
                 Answer(kind: .sourceExcerpt, message: message, sources: matches)
             }
 
+            if first.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)" {
+                return Answer(
+                    kind: .sourceExcerpt,
+                    message: "Çevrimdışı rehberden alıntı",
+                    sources: [first]
+                )
+            }
             guard useAI else {
                 return excerpts("Yerel AI kapalı. Kütüphaneden bulunan pasajlar gösteriliyor.")
             }
 
-            let eligible = Array(matches.filter {
-                $0.license == "CC BY-SA 4.0" || $0.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)"
-            }.prefix(3))
-            if !strictGroundedOnly {
-                do {
-                    if let text = try await generateOpen(query, eligible) {
-                        try Task.checkCancellation()
-                        return Answer(
-                            kind: .generalAI,
-                            message: "Yerel model · Kütüphane destekli yanıt",
-                            sources: eligible.isEmpty ? matches : eligible,
-                            generatedText: text
-                        )
-                    }
-                } catch ModelStorage.SelectionError.missingModel {
-                    return excerpts("Yerel model dosyası bulunamadı. Kütüphane sonuçları gösteriliyor.")
-                } catch let failure as InferenceEngine.Failure {
-                    try Task.checkCancellation()
-                    let reason = failure.errorDescription ?? "Yerel model çalıştırılamadı."
-                    return excerpts("\(reason) Kütüphane sonuçları gösteriliyor.")
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    try Task.checkCancellation()
-                    return excerpts("Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.")
-                }
-            }
+            let eligible = Array(matches.filter { $0.license == "CC BY-SA 4.0" }.prefix(3))
             if let evidence = try await store.verifiedClaims(for: eligible, query: query) {
                 try Task.checkCancellation()
                 let generated: [GroundedClaim]?
@@ -144,6 +112,8 @@ enum RAGEngine {
                     try Task.checkCancellation()
                     let reason = failure.errorDescription ?? "Yerel model çalıştırılamadı."
                     return excerpts("\(reason) Kütüphane sonuçları gösteriliyor.")
+                } catch is CancellationError {
+                    throw CancellationError()
                 } catch {
                     try Task.checkCancellation()
                     return excerpts("Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.")

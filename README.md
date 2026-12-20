@@ -12,9 +12,7 @@ Bi-Tech, internet bağlantısının olmadığı koşullarda (uçak modu, kırsal
 
 - **Tamamen çevrim dışı bilgi kütüphanesi:** SQLite FTS5 tabanlı hızlı Türkçe arama, Türkçe kök indirgeme (`turkishStem`), "nasıl yapılır?" sorularında pratik rehber önceliği, çok seviyeli kategori filtreleme ve Wikimedia Commons atıflı görseller.
 - **Hikâyeler ve Okuma rafı:** 11 özgün Türkçe tam metin (kısa hikâyeler, denemeler, gezi yazıları, anlatılar) ayrı okuyucu ekranında (`StoryReaderView`) çevrim dışı açılır ve arama/RAG indeksinden tamamen ayrı tutulur.
-- **Cihaz içi yerel asistan (`Qwen3 1.7B Q4_K_M` + `llama.cpp b9180`):**
-  - **Sohbet odaklı yardımcı mod (varsayılan):** Düşük riskli sorularda ilgili yerel kaynak pasajlarını ve son sohbet bağlamını (çok turlu takip) modele vererek canlı token akışıyla adım adım Türkçe yanıt üretir.
-  - **Katı kaynak modu (`Ayarlar → Yerel AI → Katı kaynak modu`):** Yalnızca kaynak kimliği, SHA-256 pasaj özeti, sayı/birim eşleşmesi ve ikinci model doğrulama geçişinden geçen kısa özetleri gösterir; doğrulama başarısızsa ham kütüphane pasajına döner.
+- **Cihaz içi yerel asistan:** Soruya uyan pratik rehberler doğrudan alıntılanır ve tam metin çevrimdışı açılır. Qwen3 yalnızca yeterli Vikipedi pasajı olduğunda kısa bir özet üretir. Kaynak, sayı ve ikinci doğrulama denetimi geçilirse özet görünür. Kütüphane ilgili kaynak bulamazsa asistan bunu belirtir.
 - **Güvenlik öncelikli yönlendirme (`SafetyRouter`):** Aktif afet, tıbbi acil durum ve belirsiz yüksek riskli sorgular (eğitsel ifadeyle karışık yazılmış olsalar bile) model çağrılmadan önce durdurulur. Bölgeye uygun uzman onaylı acil kart varsa gösterilir; yoksa güvenli acil yardım yönlendirmesi ve çevrimiçi resmî kurum bağlantıları sunulur.
 - **Gizlilik ve şeffaflık:** Hesap yok, veri toplama yok, reklam/analitik yok (`PrivacyInfo.xcprivacy`). Uygulama içinde **Üçüncü taraf lisansları** ekranı ve **Doğrula** (GGUF SHA-256 yeniden kontrol) düğmesi bulunur.
 - **Çapraz platform C++20 CLI (`bi-tech`):** `--help`, `--version` ve gerçek SQLite/GGUF başlık kontrolü yapan `doctor` komutu.
@@ -25,12 +23,12 @@ Bi-Tech, internet bağlantısının olmadığı koşullarda (uçak modu, kırsal
 
 | Metrik | Değer |
 | --- | --- |
-| Toplam kayıt (`articles`) | **603** (`595` makale + `8` resmî kurum bağlantısı) |
-| Toplam pasaj (`chunks`) | **719** |
-| Arama indeksli pasaj (`chunks_fts`) | **682** (`stories` FTS satırı: **0**) |
-| Kaynak kaydı (`sources`) | **574** |
+| Toplam kayıt (`articles`) | **577** (`569` makale + `8` resmî kurum bağlantısı) |
+| Toplam pasaj (`chunks`) | **685** |
+| Arama indeksli pasaj (`chunks_fts`) | **648** (`stories` FTS satırı: **0**) |
+| Kaynak kaydı (`sources`) | **548** |
 | Ana / toplam kategori | **9** kök / **22** toplam |
-| Görsel manifesti (`LibraryImages`) | **349** eşleşmiş başlık, **311** tekil dosya (**349/349** Commons atıflı) |
+| Görsel manifesti (`LibraryImages`) | **330** eşleşmiş başlık, **292** tekil dosya (**330/330** Commons atıflı) |
 | Onaylı acil durum kartı (`emergency_cards`) | **0** *(gerçek uzman onayı bekleniyor)* |
 | Etiketli arama testi (`evaluate_retrieval.py`) | **54 / 54** geçti |
 | Veritabanı şeması | `user_version = 2` (deterministik üretim + `db_metadata`) |
@@ -112,7 +110,7 @@ Bi-Tech/
 │   ├── RAGEngine.swift      # Sohbet odaklı ve katı kaynak modlu yanıt orkestrasyonu
 │   ├── InferenceEngine.swift# llama.cpp çıkarım, abort callback, 2 geçişli doğrulayıcı
 │   ├── ModelStorage.swift   # GGUF içe aktarma, SHA-256 doğrulama, silme ve meşguliyet bildirimi
-│   ├── LibraryImages/       # 311 yerel görsel + Wikimedia Commons atıflı manifest.json
+│   ├── LibraryImages/       # 292 yerel görsel + Wikimedia Commons atıflı manifest.json
 │   └── PrivacyInfo.xcprivacy# Gizlilik manifesti
 ├── BiTechTests/             # SafetyRouter, RAGEngine, KnowledgeStore, ModelAndEngine XCTest
 ├── apps/cli/                # C++20 çevrim dışı CLI (--help, --version, doctor)

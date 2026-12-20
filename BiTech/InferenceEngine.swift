@@ -33,49 +33,6 @@ enum InferenceEngine {
         }
     }
 
-    static func generateOpenAnswer(
-        modelURL: URL,
-        query: String,
-        context: [Article] = [],
-        history: String? = nil,
-        onPartial: (@Sendable (String) -> Void)? = nil
-    ) throws -> String? {
-        try withLoadedModel(modelURL: modelURL) { model, settings in
-            let question = String(query.prefix(512))
-            let historyBlock = history.flatMap { trimmed -> String? in
-                let clean = trimmed.trimmingCharacters(in: .whitespacesAndNewlines)
-                return clean.isEmpty ? nil : "Önceki sohbet bağlamı:\n\(String(clean.prefix(450)))\n\n"
-            } ?? ""
-            let referenceBlock = context.prefix(3).map { item in
-                "Başlık: \(item.title)\n\(String(item.text.prefix(1000)))"
-            }.joined(separator: "\n\n")
-            let userPrompt = referenceBlock.isEmpty
-                ? "\(historyBlock)Soru: \(question)"
-                : "\(historyBlock)Soru: \(question)\n\nİlgili yerel kütüphane kaynakları:\n\(referenceBlock)"
-            let output = try complete(
-                model: model, settings: settings,
-                instruction: """
-                    Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın.
-                    Önceki sohbet bağlamı varsa kullanıcının durumunu ve elindeki malzemeleri dikkate al; konuyu koparma.
-                    Kullanıcının sorusunu tekrarlama, doğrudan çözüm odaklı yanıt ver.
-                    "Nasıl yapılır" / "nasıl yakarım" / "ne yapmalıyım" gibi sorularda tanım yapmak yerine somut, sıralı ve uygulanabilir adımlarla tarif et.
-                    İlgili yerel kütüphane kaynakları verildiyse öncelikle onlardan yararlan; ancak uydurma sayı, tarih veya tıbbi/acil müdahale talimatı ekleme.
-                    Emin olmadığın bir nokta varsa bunu açıkça belirt.
-                    """,
-                user: userPrompt,
-                outputLimit: 360,
-                deterministic: false,
-                onPartial: onPartial
-            )
-            let cleaned = output
-                .replacingOccurrences(of: "<think>", with: "")
-                .replacingOccurrences(of: "</think>", with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !cleaned.isEmpty else { return nil }
-            return cleaned
-        }
-    }
-
     private static func withLoadedModel<T>(
         modelURL: URL,
         _ work: (OpaquePointer, llama_context_params) throws -> T
@@ -147,7 +104,7 @@ enum InferenceEngine {
                 Soruya doğrudan yanıt veren en fazla iki kısa, kaynakça desteklenen cümle yaz. "Nasıl" sorularında
                 kaynaktaki somut adımları özetle. Önceki sohbet bağlamını yalnızca sorunun konusunu anlamak için kullan;
                 yeni olgu, öneri, sayı veya sonuç ekleme. Her satıra yalnız bir iddia yaz.
-                Biçim: kaynak numarası|Türkçe cümle. Örnek: 1|Önce kuru ve rüzgârsız bir alan seçilir.
+                Biçim: kaynak numarası|Türkçe cümle.
                 İki satır kullanırsan farklı kaynak numaraları kullan. Pasajlar yetersizse yalnız 0 yaz.
                 """,
             user: "\(historyBlock)Soru: \(question)\n\nKaynaklar:\n\(sources)",
@@ -274,9 +231,7 @@ enum InferenceEngine {
         settings: llama_context_params,
         instruction: String,
         user: String,
-        outputLimit: Int,
-        deterministic: Bool = true,
-        onPartial: (@Sendable (String) -> Void)? = nil
+        outputLimit: Int
     ) throws -> String {
         guard let vocabulary = llama_model_get_vocab(model) else { throw Failure.model }
         guard let context = llama_init_from_model(model, settings) else { throw Failure.context }
@@ -322,21 +277,7 @@ enum InferenceEngine {
             throw Failure.tokenBudget
         }
 
-        let sampler: UnsafeMutablePointer<llama_sampler>
-        if deterministic {
-            guard let greedy = llama_sampler_init_greedy() else { throw Failure.context }
-            sampler = greedy
-        } else {
-            guard let chain = llama_sampler_chain_init(llama_sampler_chain_default_params()) else {
-                throw Failure.context
-            }
-            llama_sampler_chain_add(chain, llama_sampler_init_penalties(64, 1.18, 0.0, 0.0))
-            llama_sampler_chain_add(chain, llama_sampler_init_top_k(40))
-            llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.9, 1))
-            llama_sampler_chain_add(chain, llama_sampler_init_temp(0.45))
-            llama_sampler_chain_add(chain, llama_sampler_init_dist(42))
-            sampler = chain
-        }
+        guard let sampler = llama_sampler_init_greedy() else { throw Failure.context }
         defer { llama_sampler_free(sampler) }
 
         try prompt.withUnsafeMutableBufferPointer { buffer in
@@ -350,7 +291,6 @@ enum InferenceEngine {
         }
 
         var output = [UInt8]()
-        var step = 0
         for _ in 0..<outputLimit {
             try Task.checkCancellation()
             var token = llama_sampler_sample(sampler, context, -1)
@@ -361,16 +301,6 @@ enum InferenceEngine {
             }
             guard size >= 0 else { throw Failure.tokenOutput }
             output.append(contentsOf: piece.prefix(Int(size)).map { UInt8(bitPattern: $0) })
-            step += 1
-            if let onPartial, step % 2 == 0 {
-                let partial = String(decoding: output, as: UTF8.self)
-                    .replacingOccurrences(of: "<think>", with: "")
-                    .replacingOccurrences(of: "</think>", with: "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !partial.isEmpty {
-                    onPartial(partial)
-                }
-            }
             let result = withUnsafeMutablePointer(to: &token) {
                 llama_decode(context, llama_batch_get_one($0, 1))
             }

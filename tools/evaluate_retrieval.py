@@ -20,6 +20,7 @@ QUESTION_WORDS = {
     "da", "de", "ta", "te", "ya", "veya", "ama", "fakat", "en", "çok", "daha", "hangi",
     "hangisi", "nerede", "nereden", "kim", "neden", "niye", "niçin", "bulunur",
     "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum",
+    "sadece", "yalnızca", "şimdi", "yapmalıyım", "bulabilirim", "almalıyım", "koymalıyım",
 }
 
 
@@ -33,8 +34,7 @@ def split_words(text):
 
 def search_words(text):
     normalized = turkish_lower(text)
-    filtered = [word for word in split_words(normalized) if word not in QUESTION_WORDS]
-    return filtered if filtered else split_words(normalized)
+    return ["çakı" if word == "çakım" else word for word in split_words(normalized) if word not in QUESTION_WORDS]
 
 
 TURKISH_SUFFIXES = [
@@ -49,12 +49,15 @@ TURKISH_SUFFIXES = [
     "sına", "sine", "suna", "süne", "sında", "sinde", "sunda", "sünde",
     "nın", "nin", "nun", "nün", "dan", "den", "tan", "ten",
     "yla", "yle", "lar", "ler", "lık", "lik", "luk", "lük",
+    "cam", "cem", "acağım", "eceğim", "umu", "ümü", "ımı", "imi", "dum", "düm", "di", "dı", "ma", "me", "m",
     "yı", "yi", "yu", "yü", "ya", "ye", "da", "de", "ta", "te",
     "ın", "in", "un", "ün", "na", "ne", "la", "le", "ı", "i", "u", "ü", "a", "e",
 ]
 
 
 def turkish_stem(word):
+    if word in ("yakcam", "yakacağım", "yakarım"):
+        return "yak"
     for _ in range(2):
         matched = False
         for suffix in TURKISH_SUFFIXES:
@@ -67,8 +70,8 @@ def turkish_stem(word):
     return word
 
 
-def run_search(database, sql, category_id, expression, normalized_query):
-    rows = database.execute(sql, (category_id, expression, normalized_query))
+def run_search(database, sql, category_id, expression, normalized_query, how_to):
+    rows = database.execute(sql, (category_id, expression, normalized_query, how_to))
     return [row[0] for row in rows]
 
 
@@ -77,34 +80,37 @@ def search_passages(database, query, category_id=None):
     if not words:
         return []
     normalized_query = " ".join(words)
+    how_to = any(marker in turkish_lower(query) for marker in (
+        "nasıl", "yakcam", "yakacağım", "yapcam", "yapacağım",
+        "kurcam", "kuracağım", "kullancam", "kullanacağım",
+        "yaparım", "yakarım", "kurarım", "kullanırım", "tarif", "adım adım",
+    ))
     sql = """
         SELECT a.title
         FROM chunks_fts
         JOIN chunks c ON c.id = chunks_fts.rowid
         JOIN articles a ON a.id = c.article_id
         JOIN categories cat ON cat.id = a.category_id
+        JOIN sources s ON s.id = a.source_id
         WHERE chunks_fts MATCH ?2
           AND a.risk = 'general' AND a.record_type = 'article'
           AND a.category_id != 'stories'
           AND a.review_status = 'editorial'
           AND (?1 IS NULL OR cat.id = ?1 OR cat.parent_id = ?1)
-        ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+        ORDER BY CASE WHEN ?4 AND s.license = 'Bi-Tech Özgün Rehber (uzman onaylı değildir)' THEN 0 ELSE 1 END,
+                 CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
                  bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
         LIMIT 5
         """
     strict = " AND ".join(f'"{word}"' for word in words)
-    exact_matches = run_search(database, sql, category_id, strict, normalized_query)
+    exact_matches = run_search(database, sql, category_id, strict, normalized_query, how_to)
     if exact_matches:
         return exact_matches
-    expanded = []
-    seen = set()
+    groups = []
     for term in words:
-        for candidate in (turkish_stem(term), term):
-            if candidate not in seen:
-                seen.add(candidate)
-                expanded.append(f'"{candidate}"*' if len(candidate) >= 4 else f'"{candidate}"')
-    relaxed = " OR ".join(expanded)
-    return run_search(database, sql, category_id, relaxed, normalized_query)
+        stem = turkish_stem(term)
+        groups.append(f'"{term}"' if stem == term else f'("{term}" OR "{stem}"*)')
+    return run_search(database, sql, category_id, " AND ".join(groups), normalized_query, how_to)
 
 
 def evaluate(database_path, cases_path):
@@ -117,7 +123,7 @@ def evaluate(database_path, cases_path):
             raise ValueError(f"Unexpected case columns: {reader.fieldnames}")
         for row in reader:
             query = row["query"]
-            expected = [title.strip() for title in row["expected_titles"].split(";") if title.strip()]
+            expected = [title.strip() for title in row["expected_titles"].split(";") if title.strip() and title.strip() != "-"]
             if not query.strip():
                 raise ValueError("Retrieval case has an empty query")
             total += 1

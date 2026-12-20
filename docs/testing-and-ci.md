@@ -30,7 +30,7 @@ ctest --preset debug
 | --- | --- |
 | `SafetyRouterTests.swift` | 12 kritik konu, karbonmonoksit/gaz kaçağı ayrımı, önek yanlış pozitif negatif testleri (`Donma noktası`, `Komando`, `İnmek`, `Alev`, `Duman`), afet hazırlığı istisnaları (`Deprem çantasında neler olmalı?`), karışık niyet testleri ve kart eşleştirme |
 | `RAGEngineTests.swift` | Kritik sorgularda `0` model çağrısı, eksik/yanlış kategori mesajları, katı modda doğrulama reddi (`generateOpen` `0` çağrı), onaylı kart akışı ve eksik DB geri dönüşü |
-| `KnowledgeStoreTests.swift` | Şema ve sayımlar (`603` kayıt, `719` pasaj, `682` `chunks_fts`, `0` `stories` FTS satırı), kategori filtreleme ve hash doğrulama |
+| `KnowledgeStoreTests.swift` | Şema ve sayımlar (`577` kayıt, `685` pasaj, `648` `chunks_fts`, `0` `stories` FTS satırı), kategori filtreleme ve hash doğrulama |
 | `ModelAndEngineTests.swift` | Geçersiz hash, bozuk GGUF magic header, hash uyuşmazlığı, ondalık virgül/nokta normalizasyonu ve Türkçe sayı sözcüğü reddi |
 
 Simülatör derleme ve test komutu:

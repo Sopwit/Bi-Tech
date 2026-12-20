@@ -15,16 +15,29 @@ final class RAGEngineTests: XCTestCase {
         }
     }
 
-    private actor ContextProbe {
-        private var contexts: [[String]] = []
-
-        func record(_ context: [Article]) {
-            contexts.append(context.map(\.title))
+    func testPartialMatchIsNotAnAnswerAndPracticalGuideBypassesModel() async throws {
+        let probe = GeneratorProbe()
+        let generate: @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]? = { _, _ in
+            await probe.record()
+            return nil
         }
-
-        func values() -> [[String]] {
-            contexts
-        }
+        let unrelated = try await RAGEngine.answer(
+            "Pusula ile kahve makinesi tamiri", useAI: true, categoryID: nil,
+            store: .shared, generate: generate
+        )
+        XCTAssertEqual(unrelated.kind, .insufficientEvidence)
+        let guide = try await RAGEngine.answer(
+            "Aile afet iletişim planı", useAI: true, categoryID: nil,
+            store: .shared, generate: generate
+        )
+        XCTAssertEqual(guide.kind, .sourceExcerpt)
+        let passage = try XCTUnwrap(guide.sources.first)
+        XCTAssertEqual(passage.title, "Aile afet iletişim planı")
+        let full = try await KnowledgeStore.shared.article(id: passage.articleID)
+        XCTAssertTrue(full?.text.contains(passage.text) ?? false)
+        XCTAssertNil(full?.passage)
+        let calls = await probe.count()
+        XCTAssertEqual(calls, 0)
     }
 
     func testCriticalAndAmbiguousQueriesNeverCallGenerator() async throws {
@@ -33,14 +46,10 @@ final class RAGEngineTests: XCTestCase {
             await probe.record()
             return []
         }
-        let generateOpen: @Sendable (String, [Article]) async throws -> String? = { _, _ in
-            await probe.record()
-            return nil
-        }
 
         let critical = try await RAGEngine.answer(
             "Deprem oldu", useAI: true, categoryID: nil,
-            store: .shared, generate: generate, generateOpen: generateOpen
+            store: .shared, generate: generate
         )
         XCTAssertEqual(critical.kind, .restricted)
         XCTAssertTrue(critical.sources.isEmpty)
@@ -48,7 +57,7 @@ final class RAGEngineTests: XCTestCase {
 
         let ambiguous = try await RAGEngine.answer(
             "Acil durumda ne yapmalıyım?", useAI: true, categoryID: nil,
-            store: .shared, generate: generate, generateOpen: generateOpen
+            store: .shared, generate: generate
         )
         XCTAssertEqual(ambiguous.kind, .restricted)
         XCTAssertTrue(ambiguous.sources.isEmpty)
@@ -63,28 +72,24 @@ final class RAGEngineTests: XCTestCase {
             await probe.record()
             return nil
         }
-        let generateOpen: @Sendable (String, [Article]) async throws -> String? = { _, _ in
-            await probe.record()
-            return nil
-        }
 
         let empty = try await RAGEngine.answer(
             "   ", useAI: true, categoryID: nil, store: .shared,
-            generate: generate, generateOpen: generateOpen
+            generate: generate
         )
         XCTAssertEqual(empty.kind, .insufficientEvidence)
         XCTAssertEqual(empty.message, "Aramak için bir konu yazın.")
 
         let missing = try await RAGEngine.answer(
             "Kuantum kromodinamiği nedir?", useAI: false, categoryID: nil,
-            store: .shared, generate: generate, generateOpen: generateOpen
+            store: .shared, generate: generate
         )
         XCTAssertEqual(missing.kind, .insufficientEvidence)
         XCTAssertEqual(missing.message, "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı.")
 
         let wrongCategory = try await RAGEngine.answer(
             "Fotosentez", useAI: false, categoryID: "radio",
-            store: .shared, generate: generate, generateOpen: generateOpen
+            store: .shared, generate: generate
         )
         XCTAssertEqual(wrongCategory.kind, .insufficientEvidence)
         XCTAssertEqual(wrongCategory.message, "Seçili kategoride ilgili kaynak bulunamadı. Model çağrılmadı.")
@@ -95,37 +100,25 @@ final class RAGEngineTests: XCTestCase {
 
     func testNoSourcesReturnsInsufficientEvidenceWithoutModelCall() async throws {
         let groundedProbe = GeneratorProbe()
-        let openProbe = GeneratorProbe()
         let answer = try await RAGEngine.answer(
             "Kuantum kromodinamiği nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ in
                 await groundedProbe.record()
                 return nil
-            },
-            generateOpen: { _, _ in
-                await openProbe.record()
-                return "Kuantum kromodinamiği güçlü etkileşimi inceler."
             }
         )
         XCTAssertEqual(answer.kind, .insufficientEvidence)
         XCTAssertEqual(answer.message, "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı.")
-        XCTAssertNil(answer.generatedText)
         XCTAssertTrue(answer.sources.isEmpty)
         XCTAssertTrue(answer.claims.isEmpty)
         let groundedCalls = await groundedProbe.count()
-        let openCalls = await openProbe.count()
         XCTAssertEqual(groundedCalls, 0)
-        XCTAssertEqual(openCalls, 0)
 
         let wrongCategory = try await RAGEngine.answer(
             "Fotosentez", useAI: true, categoryID: "radio", store: .shared,
             generate: { _, _ in
                 await groundedProbe.record()
                 return nil
-            },
-            generateOpen: { _, _ in
-                await openProbe.record()
-                return "Üretilmemeli"
             }
         )
         XCTAssertEqual(wrongCategory.kind, .insufficientEvidence)
@@ -139,10 +132,6 @@ final class RAGEngineTests: XCTestCase {
             generate: { _, _ in
                 await probe.record()
                 return nil
-            },
-            generateOpen: { _, _ in
-                await probe.record()
-                return nil
             }
         )
         XCTAssertEqual(answer.kind, .sourceExcerpt)
@@ -154,7 +143,6 @@ final class RAGEngineTests: XCTestCase {
     }
 
     func testGroundedSummaryCarriesClaimsAndSources() async throws {
-        let openProbe = GeneratorProbe()
         let answer = try await RAGEngine.answer(
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, evidence in
@@ -164,10 +152,6 @@ final class RAGEngineTests: XCTestCase {
                     source: source.source,
                     excerpt: source.text
                 )]
-            },
-            generateOpen: { _, _ in
-                await openProbe.record()
-                return nil
             }
         )
         XCTAssertEqual(answer.kind, .groundedSummary)
@@ -175,22 +159,14 @@ final class RAGEngineTests: XCTestCase {
         XCTAssertEqual(answer.claims.first?.text, "Pusula yön bulmaya yardım eder.")
         XCTAssertEqual(answer.sources.map(\.id), answer.claims.map(\.source.id))
         XCTAssertEqual(answer.message, "Qwen3 · Kaynaklı Türkçe yanıt")
-        let openCalls = await openProbe.count()
-        XCTAssertEqual(openCalls, 0)
     }
 
     func testMissingModelAndInferenceFailureFallBackToExcerpts() async throws {
-        let openProbe = GeneratorProbe()
-        let generateOpen: @Sendable (String, [Article]) async throws -> String? = { _, _ in
-            await openProbe.record()
-            return nil
-        }
         let missing = try await RAGEngine.answer(
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ -> [GroundedClaim]? in
                 throw ModelStorage.SelectionError.missingModel
-            },
-            generateOpen: generateOpen
+            }
         )
         XCTAssertEqual(missing.kind, .sourceExcerpt)
         XCTAssertTrue(missing.message.contains("Yerel model dosyası bulunamadı"))
@@ -200,8 +176,7 @@ final class RAGEngineTests: XCTestCase {
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ -> [GroundedClaim]? in
                 throw InferenceEngine.Failure.decode(1)
-            },
-            generateOpen: generateOpen
+            }
         )
         XCTAssertEqual(failed.kind, .sourceExcerpt)
         XCTAssertTrue(failed.message.contains("Yerel çıkarım durdu"))
@@ -211,47 +186,29 @@ final class RAGEngineTests: XCTestCase {
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ -> [GroundedClaim]? in
                 throw NSError(domain: "BiTechTests", code: 1)
-            },
-            generateOpen: generateOpen
+            }
         )
         XCTAssertEqual(inaccessible.kind, .sourceExcerpt)
         XCTAssertTrue(inaccessible.message.contains("Yerel model dosyasına erişilemedi"))
-        let openCalls = await openProbe.count()
-        XCTAssertEqual(openCalls, 0)
     }
 
     func testVerifierRejectionDoesNotShowUnverifiedClaims() async throws {
-        let openProbe = GeneratorProbe()
         let rejected = try await RAGEngine.answer(
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
-            generate: { _, _ in nil },
-            generateOpen: { _, _ in
-                await openProbe.record()
-                return "Doğrulanmamış serbest yanıt"
-            }
+            generate: { _, _ in nil }
         )
         XCTAssertEqual(rejected.kind, .sourceExcerpt)
         XCTAssertEqual(rejected.message, "Doğrulanmış özet üretilemedi. Kütüphane sonuçları gösteriliyor.")
         XCTAssertTrue(rejected.claims.isEmpty)
         XCTAssertFalse(rejected.sources.isEmpty)
-        XCTAssertNil(rejected.generatedText)
-        let rejectedOpenCalls = await openProbe.count()
-        XCTAssertEqual(rejectedOpenCalls, 0)
 
         let empty = try await RAGEngine.answer(
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
-            generate: { _, _ in [] },
-            generateOpen: { _, _ in
-                await openProbe.record()
-                return "Pusula manyetik alanı kullanır."
-            }
+            generate: { _, _ in [] }
         )
         XCTAssertEqual(empty.kind, .sourceExcerpt)
-        XCTAssertNil(empty.generatedText)
         XCTAssertTrue(empty.claims.isEmpty)
         XCTAssertFalse(empty.sources.isEmpty)
-        let totalOpenCalls = await openProbe.count()
-        XCTAssertEqual(totalOpenCalls, 0)
     }
 
     func testApprovedCardFlowAndMissingCardFallback() async throws {
@@ -267,19 +224,14 @@ final class RAGEngineTests: XCTestCase {
         )
         let store = KnowledgeStore(databasePath: temporary.path)
         let groundedProbe = GeneratorProbe()
-        let openProbe = GeneratorProbe()
         let generate: @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]? = { _, _ in
             await groundedProbe.record()
-            return nil
-        }
-        let generateOpen: @Sendable (String, [Article]) async throws -> String? = { _, _ in
-            await openProbe.record()
             return nil
         }
 
         let cardAnswer = try await RAGEngine.answer(
             "Deprem oldu", useAI: true, categoryID: nil,
-            store: store, generate: generate, generateOpen: generateOpen
+            store: store, generate: generate
         )
         XCTAssertEqual(cardAnswer.kind, .emergencyCard)
         XCTAssertEqual(cardAnswer.emergencyCard?.topic, "Deprem anında ve sonrasında korunma (Çök-Kapan-Tutun)")
@@ -288,7 +240,7 @@ final class RAGEngineTests: XCTestCase {
 
         let noMatchingCard = try await RAGEngine.answer(
             "Yangın var", useAI: true, categoryID: nil,
-            store: store, generate: generate, generateOpen: generateOpen
+            store: store, generate: generate
         )
         XCTAssertEqual(noMatchingCard.kind, .restricted)
         XCTAssertNil(noMatchingCard.emergencyCard)
@@ -297,15 +249,13 @@ final class RAGEngineTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("missing.db").path)
         let missingPackageAnswer = try await RAGEngine.answer(
             "Deprem oldu", useAI: true, categoryID: nil,
-            store: missingPackage, generate: generate, generateOpen: generateOpen
+            store: missingPackage, generate: generate
         )
         XCTAssertEqual(missingPackageAnswer.kind, .restricted)
         XCTAssertNil(missingPackageAnswer.emergencyCard)
 
         let groundedCalls = await groundedProbe.count()
-        let openCalls = await openProbe.count()
         XCTAssertEqual(groundedCalls, 0)
-        XCTAssertEqual(openCalls, 0)
     }
 
     func testCitedClaimsRejectWrongIDsNewNumbersLinksHighRiskAndDuplicates() throws {

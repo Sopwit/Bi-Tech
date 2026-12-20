@@ -7,14 +7,14 @@ Uygulamadaki çevrim dışı bilgi paketi (`BiTech/knowledge.db`) ve görsel man
 | Dosya | Açıklama | Kayıt sayısı |
 | --- | --- | --- |
 | `knowledge.tsv` | OpenStax *College Physics 2e* ve *Biology 2e* özetleri (`CC BY-NC-SA 4.0`) | 55 |
-| `wikimedia-general.json` | Kürasyonu yapılmış Türkçe Vikipedi girişleri (`CC BY-SA 4.0`) | 495 |
-| `practical-guides.tsv` | Bi-Tech pratik hayatta kalma ve afet hazırlığı rehberleri | 34 |
+| `wikimedia-general.json` | Kürasyonu yapılmış Türkçe Vikipedi girişleri (`CC BY-SA 4.0`) | 465 |
+| `practical-guides.tsv` | Bi-Tech pratik hayatta kalma ve afet hazırlığı rehberleri | 38 |
 | `reading-library.md` | `Hikâyeler ve Okuma` rafı özgün Türkçe tam metinleri | 11 |
 | `institutional-sources.json` | AFAD, Türk Kızılay ve Sağlık Bakanlığı resmî kurum dizini bağlantıları | 8 |
 | `library-scope.json` | Kategori eşlemesi ve yayın kapsamı filtreleri | — |
 | `emergency-card-drafts.json` | Geliştirme amaçlı acil kart taslakları (pakete **alınmaz**) | 12 taslak |
 
-Toplam: **603** kayıt (`595` makale + `8` kurum bağlantısı), **719** pasaj (`682` `chunks_fts`, `0` `stories` FTS satırı), **574** kaynak.
+Toplam: **577** kayıt (`569` makale + `8` kurum bağlantısı), **685** pasaj (`648` `chunks_fts`, `0` `stories` FTS satırı), **548** kaynak.
 
 ## Deterministik DB üretimi (`tools/build_db.py`)
 
@@ -30,13 +30,13 @@ SOURCE_DATE_EPOCH=1797724800 python3 tools/build_db.py
 
 ## Görsel manifesti ve atıf zenginleştirme
 
-`BiTech/LibraryImages/` altında **311 tekil görsel** ve **349 başlık eşlemesi** bulunur (`0` ölü kayıt, `0` sahipsiz dosya).
+`BiTech/LibraryImages/` altında **292 tekil görsel** ve **330 başlık eşlemesi** bulunur (`0` ölü kayıt, `0` sahipsiz dosya).
 
 ```sh
 python3 tools/enrich_image_manifest.py
 ```
 
-Bu script `tr.wikipedia.org` `pageimages` API'si ve `commons.wikimedia.org` `extmetadata` API'si üzerinden her başlık için gerçek `license`, `author`, `file_page_url` ve `license_url` alanlarını doldurur (**349/349** eşleşme).
+Bu script `tr.wikipedia.org` `pageimages` API'si ve `commons.wikimedia.org` `extmetadata` API'si üzerinden her başlık için gerçek `license`, `author`, `file_page_url` ve `license_url` alanlarını doldurur (**330/330** eşleşme).
 
 ## Arama iyileştirmeleri
 

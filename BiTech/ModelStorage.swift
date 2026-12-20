@@ -91,23 +91,6 @@ actor ModelStorage {
         return try InferenceEngine.generateAnswer(modelURL: url, query: query, evidence: evidence, history: history)
     }
 
-    func generateOpenAnswer(
-        query: String,
-        context: [Article] = [],
-        history: String? = nil,
-        onPartial: (@Sendable (String) -> Void)? = nil
-    ) throws -> String? {
-        let url = try directory().appendingPathComponent("active.gguf")
-        guard FileManager.default.fileExists(atPath: url.path) else { throw SelectionError.missingModel }
-        return try InferenceEngine.generateOpenAnswer(
-            modelURL: url,
-            query: query,
-            context: context,
-            history: history,
-            onPartial: onPartial
-        )
-    }
-
     func remove() throws {
         NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": true])
         defer {

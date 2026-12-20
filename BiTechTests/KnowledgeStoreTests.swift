@@ -13,18 +13,18 @@ final class KnowledgeStoreTests: XCTestCase {
         ), 9)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM articles WHERE record_type = 'article'", on: url
-        ), 595)
+        ), 569)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM articles WHERE record_type = 'directory'", on: url
         ), 8)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 603)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 719)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 682)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 577)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 685)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 648)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid JOIN articles a ON a.id = c.article_id WHERE a.category_id = 'stories'",
             on: url
         ), 0)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM sources", on: url), 574)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM sources", on: url), 548)
         XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM emergency_cards", on: url), 0)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks WHERE length(trim(body)) = 0", on: url
@@ -54,7 +54,7 @@ final class KnowledgeStoreTests: XCTestCase {
                 XCTAssertFalse(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 count += 1
             }
-            XCTAssertEqual(count, 719)
+            XCTAssertEqual(count, 685)
         }
     }
 
@@ -62,7 +62,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let categories = try await KnowledgeStore.shared.categories()
         let roots = categories.filter { $0.parentID == nil }
         XCTAssertEqual(roots.count, 9)
-        XCTAssertEqual(roots.reduce(0) { $0 + $1.articleCount }, 603)
+        XCTAssertEqual(roots.reduce(0) { $0 + $1.articleCount }, 577)
         XCTAssertEqual(categories.count, 22)
         XCTAssertEqual(categories.first { $0.id == "biology-cell" }?.articleCount, 4)
         XCTAssertEqual(categories.first { $0.id == "physics-motion" }?.articleCount, 15)
@@ -93,7 +93,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let emptyPassages = try await store.searchPassages("", categoryID: nil)
         XCTAssertTrue(emptyPassages.isEmpty)
         let allEntries = try await store.search("", categoryID: nil)
-        XCTAssertEqual(allEntries.count, 603)
+        XCTAssertEqual(allEntries.count, 577)
         XCTAssertTrue(allEntries.prefix(8).allSatisfy(\.isSourceDirectory))
 
         let libraryMatches = try await store.search("İlk yardım", categoryID: nil)
@@ -126,7 +126,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let lines = try String(contentsOf: url, encoding: .utf8)
             .split(whereSeparator: \.isNewline)
         XCTAssertEqual(lines.first, "query\texpected_titles")
-        XCTAssertEqual(lines.count - 1, 53)
+        XCTAssertEqual(lines.count - 1, 68)
 
         let store = KnowledgeStore.shared
         for line in lines.dropFirst() {
@@ -135,7 +135,7 @@ final class KnowledgeStoreTests: XCTestCase {
             let query = String(fields[0])
             let expected = fields[1].split(separator: ";")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
+                .filter { !$0.isEmpty && $0 != "-" }
             let found = try await store.searchPassages(query, categoryID: nil)
             if expected.isEmpty {
                 XCTAssertTrue(found.isEmpty, "Expected no match for \(query), got \(found.map(\.title))")

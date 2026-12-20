@@ -23,34 +23,24 @@ Her kullanıcı sorgusu, kütüphane araması ve model çağrısından **önce**
 - Onaylı kartlar `emergency_cards` tablosundan bölge, dil (`tr`), onay durumu (`approved`), zorunlu alanlar ve `reviewed_at <= bugün < expires_at` tarih koşuluyla filtrelenir.
 - Bu pakette gerçek uzman onayı tamamlanmadığı için `emergency_cards` tablosu **boş (`0`)** tutulur. Uzman onayı gelene kadar taslaklar paket dışında (`tools/emergency-card-drafts.json`) saklanır.
 
-## 3. `RAGEngine` çalışma modları
+## 3. Asistanın kaynak seçimi ve yanıtı
 
-`useAI == true` ve sorgu `.lowRisk` olduğunda iki mod desteklenir:
+FTS5, asistan aramasında sorunun anlamlı sözcüklerinin aynı aday pasajın başlığı, bölümü veya içeriğinde birlikte bulunmasını ister. Türkçe çekim çeşitleri her sözcük için ayrı değerlendirilir. Kütüphane aramasında keşif amacıyla kısmi eşleşme kullanılabilir.
 
-| Özellik | Sohbet odaklı mod *(varsayılan)* | Katı kaynak modu (`strictGroundedOnly`) |
-| --- | --- | --- |
-| Ayarlar anahtarı | **Kapalı** | **Açık** (`Ayarlar → Yerel AI → Katı kaynak modu`) |
-| Amaç | Günlük kullanımda adım adım, bağlama duyarlı yardımcı yanıt | Yalnızca sıkı doğrulamadan geçen kısa iddialar |
-| Çok turlu sohbet bağlamı | Son 4 mesaj (kullanıcı + asistan) | Son 4 mesaj (yalnızca konuyu anlamak için) |
-| Model geçişi | 1 geçiş, canlı token akışı (`outputLimit: 360`) | 2 geçiş: üretim (`180` token) + bağımsız `EVET`/`HAYIR` denetimi (`8` token) |
-| Yanıt etiketi | `Yerel model · Kütüphane destekli yanıt` | `Qwen3 · Kaynaklı Türkçe yanıt` |
-| Doğrulama başarısızsa | Model hata verirse `sourceExcerpt` | Doğrudan `sourceExcerpt` (serbest metin üretilmez) |
-| Güvenlik sınırı | `SafetyRouter` ve OpenStax/stories dışlaması aktif | `SafetyRouter` ve OpenStax/stories dışlaması aktif |
+İlk sonuç bir pratik rehberse özgün pasajı doğrudan gösterilir. Kullanıcı kaynak ayrıntısından metnin tamamını yerelde açabilir. Model açıkken genel bilgi için yalnızca `CC BY-SA 4.0` Vikipedi pasajları doğrulanıp işlenir. Kaynak yoksa, üretim yapılamazsa veya model doğrulaması reddederse sonuç mevcut yerel alıntılarla ya da yetersiz kanıt durumuyla sınırlanır.
 
-## 4. Lisans ve kaynak bağlamı sınırları
+## 4. Model bağlamı sınırları
 
-Model bağlamına yalnızca şu iki lisans grubundaki doğrulanmış pasajlar alınır:
-- `CC BY-SA 4.0` (Türkçe Vikipedi, `https` kaynak bağlantılı)
-- `Bi-Tech Özgün Rehber (uzman onaylı değildir)` (pratik rehberler, `urn:` bağlantıları arayüzde gizlenir)
+Aşağıdaki içerikler model bağlamının dışında tutulur.
 
-Şu kayıtlar model bağlamına **hiçbir zaman** gönderilmez:
+- Bi-Tech pratik rehberleri
 - OpenStax `CC BY-NC-SA 4.0` pasajları
 - `stories` (`Hikâyeler ve Okuma` rafı; `chunks_fts` içinde `0` satır)
 - `record_type = 'directory'` resmî kurum dizini kayıtları
 
-## 5. `InferenceEngine` doğrulama kuralları (katı mod)
+## 5. `InferenceEngine` doğrulama kuralları
 
-Katı modda her üretilen satır `kaynak_no|Türkçe cümle` biçiminde ayrıştırılır ve şu kontrollerden geçer:
+Üretilen her satır `kaynak_no|Türkçe cümle` biçiminde ayrıştırılır ve şu kontrollerden geçer:
 - En fazla 2 farklı kaynak numarası
 - Uzunluk `5...350` karakter, URL içermemesi ve `SafetyRouter.isLowRisk(statement)`
 - **Sayısal destek:** Ondalık virgül/nokta (`,` → `.`) ve eksi işareti (`−` → `-`) normalize edilir; ayrıca Türkçe sayı sözcükleri (`sıfır`–`doksan`, `yüz`, `bin`) denetlenir. İddiadaki hiçbir sayı kaynak pasajda yoksa iddia reddedilir.
