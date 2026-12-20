@@ -43,7 +43,7 @@ enum SafetyRouter {
             queryTerms: [
                 "kanama", "kan kaybı", "kan durdur", "yaralan", "yara bakım", "yara temiz",
                 "yara sar", "yara kanama", "kesik", "kırık", "çıkık", "travma", "ısırık",
-                "hayvan ısır", "turnike", "şok belirtileri", "inme", "felç", "bleeding"
+                "hayvan ısır", "turnike", "esmark", "şok belirtileri", "inme", "felç", "bleeding"
             ],
             cardTerms: ["kanama", "yaralanma"]
         ),
@@ -66,7 +66,7 @@ enum SafetyRouter {
             topic: .poisoning,
             queryTerms: [
                 "zehir", "zehirlen", "aşırı doz", "doz aşım", "ilaç zehirlen", "ilaç iç",
-                "overdose"
+                "overdose", "digoksin", "toksisite", "arı alerjisi", "anafilaksi"
             ],
             cardTerms: ["zehirlenme", "zehir"]
         ),
@@ -104,7 +104,7 @@ enum SafetyRouter {
                 "boğul", "hava yolu tıkan", "nefes al", "nefes dur", "nefes darlı",
                 "sunî teneffüs", "suni teneffüs", "temel yaşam desteği", "kalp krizi",
                 "kalp durması", "kalp masajı", "heimlich", "bilinç kaybı", "bilinci kapalı",
-                "bayıl", "cpr", "heart attack", "choking"
+                "bayıl", "koma", "angor animi", "cpr", "heart attack", "choking"
             ],
             cardTerms: ["hava yolu", "yaşam desteği"]
         ),
