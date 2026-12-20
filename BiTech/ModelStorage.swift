@@ -223,10 +223,14 @@ actor ModelStorage {
         }
 
         let bridge = DownloadBridge(expectedBytes: preset.bytes, onProgress: onProgress)
-        let config = URLSessionConfiguration.default
+        let config = URLSessionConfiguration.background(
+            withIdentifier: "com.sopwit.BiTech.model-download.\(UUID().uuidString)"
+        )
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
         config.waitsForConnectivity = true
         config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 3600
+        config.timeoutIntervalForResource = 7200
         config.allowsExpensiveNetworkAccess = true
         let session = URLSession(configuration: config, delegate: bridge, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
