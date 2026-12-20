@@ -45,13 +45,44 @@ data class InstalledModel(
  * atomic replacement. Mirrors iOS ModelStorage.
  */
 class ModelStorage(private val context: Context) {
+    private val prefs = context.getSharedPreferences("bitech_prefs", Context.MODE_PRIVATE)
     private val modelsDir = File(context.filesDir, "models")
     val activeModelFile = File(modelsDir, "active.gguf")
+
+    fun getSelectedPreset(): ModelPreset {
+        val saved = prefs.getString("selected_model_preset", null)
+        return ModelPreset.entries.firstOrNull { it.name == saved } ?: ModelPreset.QWEN3_1_7B
+    }
+
+    fun setSelectedPreset(preset: ModelPreset) {
+        prefs.edit().putString("selected_model_preset", preset.name).apply()
+    }
+
+    fun setInstalledPreset(preset: ModelPreset?) {
+        val editor = prefs.edit()
+        if (preset == null) editor.remove("installed_model_preset")
+        else editor.putString("installed_model_preset", preset.name)
+        editor.apply()
+    }
+
+    fun getInstalledPresetLabel(): String {
+        val saved = prefs.getString("installed_model_preset", null)
+        ModelPreset.entries.firstOrNull { it.name == saved }?.let {
+            return "Kurulu · ${it.title}"
+        }
+        val bytes = installedBytes() ?: return "Kurulu değil"
+        return when (bytes) {
+            ModelPreset.QWEN3_0_6B.bytes -> "Kurulu · ${ModelPreset.QWEN3_0_6B.title}"
+            ModelPreset.QWEN3_1_7B.bytes -> "Kurulu · ${ModelPreset.QWEN3_1_7B.title}"
+            else -> "Kurulu"
+        }
+    }
 
     fun installedBytes(): Long? = if (activeModelFile.isFile) activeModelFile.length() else null
 
     fun remove() {
         if (activeModelFile.exists()) activeModelFile.delete()
+        setInstalledPreset(null)
     }
 
     fun downloadRecommended(onProgress: (Float) -> Unit): InstalledModel =
@@ -67,8 +98,8 @@ class ModelStorage(private val context: Context) {
         val staged = File(modelsDir, "${UUID.randomUUID()}.tmp")
         try {
             val connection = (URL(preset.downloadUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 30_000
+                connectTimeout = 60_000
+                readTimeout = 60_000
                 instanceFollowRedirects = true
             }
             connection.connect()
@@ -107,6 +138,7 @@ class ModelStorage(private val context: Context) {
             }
             if (activeModelFile.exists()) activeModelFile.delete()
             check(staged.renameTo(activeModelFile)) { "Model dosyası etkinleştirilemedi." }
+            setInstalledPreset(preset)
             return InstalledModel(bytes = written, sha256 = digest)
         } finally {
             if (staged.exists()) staged.delete()

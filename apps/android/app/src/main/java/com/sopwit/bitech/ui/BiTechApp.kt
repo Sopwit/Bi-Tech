@@ -1,8 +1,10 @@
 package com.sopwit.bitech.ui
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -59,6 +61,24 @@ fun BiTechApp(
     var selectedArticle by remember { mutableStateOf<Article?>(null) }
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var isGenerating by remember { mutableStateOf(false) }
+
+    // App-root model session state so switching tabs/screens never loses download progress.
+    var modelBusy by remember { mutableStateOf(false) }
+    var modelDownloadProgress by remember { mutableStateOf<Float?>(null) }
+    var modelStatusMessage by remember { mutableStateOf<String?>(null) }
+    var installedBytes by remember { mutableStateOf(modelStorage.installedBytes()) }
+    var selectedPreset by remember { mutableStateOf(modelStorage.getSelectedPreset()) }
+    val appScope = rememberCoroutineScope()
+    val hostActivity = LocalContext.current as? Activity
+
+    DisposableEffect(modelDownloadProgress != null) {
+        if (modelDownloadProgress != null) {
+            hostActivity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            hostActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     val categories by produceState(initialValue = emptyList<LibraryCategory>()) {
         value = withContext(Dispatchers.IO) { runCatching { store.categories() }.getOrDefault(emptyList()) }
@@ -141,6 +161,77 @@ fun BiTechApp(
                     strictGroundedOnly = strictGroundedOnly,
                     onStrictChange = { strictGroundedOnly = it },
                     modelStorage = modelStorage,
+                    selectedPreset = selectedPreset,
+                    onSelectPreset = {
+                        selectedPreset = it
+                        modelStorage.setSelectedPreset(it)
+                    },
+                    installedBytes = installedBytes,
+                    modelBusy = modelBusy,
+                    downloadProgress = modelDownloadProgress,
+                    statusMessage = modelStatusMessage,
+                    onDownload = { preset ->
+                        if (!modelBusy) {
+                            modelBusy = true
+                            modelDownloadProgress = 0f
+                            modelStatusMessage = "${preset.title} indiriliyor (ekran açık tutulur)..."
+                            appScope.launch {
+                                modelStatusMessage = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        modelStorage.download(preset) { p -> modelDownloadProgress = p }
+                                    }.fold(
+                                        onSuccess = {
+                                            installedBytes = it.bytes
+                                            "${preset.title} indirildi ve doğrulandı (${it.sha256.take(12)}…)."
+                                        },
+                                        onFailure = { it.message ?: "İndirme hatası" },
+                                    )
+                                }
+                                modelDownloadProgress = null
+                                modelBusy = false
+                            }
+                        }
+                    },
+                    onImport = { uri, preset ->
+                        if (!modelBusy) {
+                            modelBusy = true
+                            modelStatusMessage = "Model kopyalanıyor ve doğrulanıyor..."
+                            appScope.launch {
+                                modelStatusMessage = withContext(Dispatchers.IO) {
+                                    runCatching { modelStorage.install(uri, preset.sha256) }
+                                        .fold(
+                                            onSuccess = {
+                                                modelStorage.setInstalledPreset(preset)
+                                                installedBytes = it.bytes
+                                                "${preset.title} kuruldu (${it.sha256.take(12)}…)."
+                                            },
+                                            onFailure = { it.message ?: "Kurulum hatası" },
+                                        )
+                                }
+                                modelBusy = false
+                            }
+                        }
+                    },
+                    onVerify = { preset ->
+                        if (!modelBusy) {
+                            modelBusy = true
+                            appScope.launch {
+                                modelStatusMessage = withContext(Dispatchers.IO) {
+                                    runCatching { modelStorage.verifyInstalledModel(preset.sha256) }
+                                        .fold(
+                                            onSuccess = { "Doğrulandı: ${it.sha256.take(12)}…" },
+                                            onFailure = { it.message ?: "Doğrulama hatası" },
+                                        )
+                                }
+                                modelBusy = false
+                            }
+                        }
+                    },
+                    onRemove = {
+                        modelStorage.remove()
+                        installedBytes = null
+                        modelStatusMessage = "Model dosyası kaldırıldı."
+                    },
                     metadata = metadata,
                     onOpenLicenses = { showLicenses = true },
                 )
@@ -641,32 +732,22 @@ private fun SettingsScreen(
     strictGroundedOnly: Boolean,
     onStrictChange: (Boolean) -> Unit,
     modelStorage: ModelStorage,
+    selectedPreset: ModelPreset,
+    onSelectPreset: (ModelPreset) -> Unit,
+    installedBytes: Long?,
+    modelBusy: Boolean,
+    downloadProgress: Float?,
+    statusMessage: String?,
+    onDownload: (ModelPreset) -> Unit,
+    onImport: (Uri, ModelPreset) -> Unit,
+    onVerify: (ModelPreset) -> Unit,
+    onRemove: () -> Unit,
     metadata: Map<String, String>,
     onOpenLicenses: () -> Unit,
 ) {
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var selectedPreset by remember { mutableStateOf(ModelPreset.QWEN3_1_7B) }
-    var downloadProgress by remember { mutableStateOf<Float?>(null) }
-    var installedBytes by remember { mutableStateOf(modelStorage.installedBytes()) }
-    val scope = rememberCoroutineScope()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            busy = true
-            statusMessage = "Model kopyalanıyor ve doğrulanıyor..."
-            scope.launch {
-                statusMessage = withContext(Dispatchers.IO) {
-                    runCatching { modelStorage.install(uri, selectedPreset.sha256) }
-                        .fold(
-                            onSuccess = {
-                                installedBytes = it.bytes
-                                "Model kuruldu (${it.sha256.take(12)}…)."
-                            },
-                            onFailure = { it.message ?: "Kurulum hatası" },
-                        )
-                }
-                busy = false
-            }
+            onImport(uri, selectedPreset)
         }
     }
 
@@ -699,7 +780,7 @@ private fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Yerel model", fontWeight = FontWeight.Medium)
                     Text(
-                        if (installedBytes != null) "Kurulu ($installedBytes bayt)"
+                        if (installedBytes != null) "${modelStorage.getInstalledPresetLabel()} ($installedBytes bayt)"
                         else if (LlamaBridge.isAvailable) "Kurulu değil"
                         else "Kurulu değil (yerel motor için -PLLAMA_CPP_DIR ile NDK derleyin)",
                         style = MaterialTheme.typography.bodySmall,
@@ -708,7 +789,7 @@ private fun SettingsScreen(
                         ModelPreset.entries.forEach { preset ->
                             FilterChip(
                                 selected = selectedPreset == preset,
-                                onClick = { if (!busy) selectedPreset = preset },
+                                onClick = { if (!modelBusy) onSelectPreset(preset) },
                                 label = { Text(preset.title.removeSuffix(" Q4_K_M")) },
                             )
                         }
@@ -716,56 +797,21 @@ private fun SettingsScreen(
                     Text(selectedPreset.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            enabled = !busy,
-                            onClick = {
-                                busy = true
-                                downloadProgress = 0f
-                                statusMessage = "${selectedPreset.title} indiriliyor (Wi-Fi önerilir)..."
-                                scope.launch {
-                                    statusMessage = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            modelStorage.download(selectedPreset) { p -> downloadProgress = p }
-                                        }.fold(
-                                            onSuccess = {
-                                                installedBytes = it.bytes
-                                                "${selectedPreset.title} indirildi ve doğrulandı (${it.sha256.take(12)}…)."
-                                            },
-                                            onFailure = { it.message ?: "İndirme hatası" },
-                                        )
-                                    }
-                                    downloadProgress = null
-                                    busy = false
-                                }
-                            },
+                            enabled = !modelBusy,
+                            onClick = { onDownload(selectedPreset) },
                         ) { Text("İndir") }
                         OutlinedButton(
                             onClick = { filePicker.launch(arrayOf("*/*")) },
-                            enabled = !busy,
+                            enabled = !modelBusy,
                         ) { Text(if (installedBytes == null) "GGUF seç" else "Değiştir") }
                         if (installedBytes != null) {
                             OutlinedButton(
-                                enabled = !busy,
-                                onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        statusMessage = withContext(Dispatchers.IO) {
-                                            runCatching { modelStorage.verifyInstalledModel(ModelStorage.RECOMMENDED_SHA256) }
-                                                .fold(
-                                                    onSuccess = { "Doğrulandı: ${it.sha256.take(12)}…" },
-                                                    onFailure = { it.message ?: "Doğrulama hatası" },
-                                                )
-                                        }
-                                        busy = false
-                                    }
-                                },
+                                enabled = !modelBusy,
+                                onClick = { onVerify(selectedPreset) },
                             ) { Text("Doğrula") }
                             OutlinedButton(
-                                enabled = !busy,
-                                onClick = {
-                                    modelStorage.remove()
-                                    installedBytes = null
-                                    statusMessage = "Model dosyası kaldırıldı."
-                                },
+                                enabled = !modelBusy,
+                                onClick = onRemove,
                             ) { Text("Kaldır") }
                         }
                     }
