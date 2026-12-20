@@ -80,54 +80,56 @@ final class RAGEngineTests: XCTestCase {
             store: .shared, generate: generate, generateOpen: generateOpen
         )
         XCTAssertEqual(missing.kind, .insufficientEvidence)
-        XCTAssertEqual(missing.message, "Yerel kütüphanede ilgili kaynak bulunamadı.")
+        XCTAssertEqual(missing.message, "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı.")
 
         let wrongCategory = try await RAGEngine.answer(
             "Fotosentez", useAI: false, categoryID: "radio",
             store: .shared, generate: generate, generateOpen: generateOpen
         )
         XCTAssertEqual(wrongCategory.kind, .insufficientEvidence)
-        XCTAssertEqual(wrongCategory.message, "Seçili kategoride ilgili kaynak bulunamadı.")
+        XCTAssertEqual(wrongCategory.message, "Seçili kategoride ilgili kaynak bulunamadı. Model çağrılmadı.")
 
         let calls = await probe.count()
         XCTAssertEqual(calls, 0)
     }
 
-    func testOpenFallbackReturnsGeneralAIWhenNoSources() async throws {
+    func testNoSourcesReturnsInsufficientEvidenceWithoutModelCall() async throws {
         let groundedProbe = GeneratorProbe()
         let openProbe = GeneratorProbe()
-        let contextProbe = ContextProbe()
         let answer = try await RAGEngine.answer(
             "Kuantum kromodinamiği nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ in
                 await groundedProbe.record()
                 return nil
             },
-            generateOpen: { _, context in
+            generateOpen: { _, _ in
                 await openProbe.record()
-                await contextProbe.record(context)
                 return "Kuantum kromodinamiği güçlü etkileşimi inceler."
             }
         )
-        XCTAssertEqual(answer.kind, .generalAI)
-        XCTAssertEqual(answer.generatedText, "Kuantum kromodinamiği güçlü etkileşimi inceler.")
-        XCTAssertEqual(answer.message, "Yerel model · Kaynak dışı")
+        XCTAssertEqual(answer.kind, .insufficientEvidence)
+        XCTAssertEqual(answer.message, "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı.")
+        XCTAssertNil(answer.generatedText)
         XCTAssertTrue(answer.sources.isEmpty)
         XCTAssertTrue(answer.claims.isEmpty)
         let groundedCalls = await groundedProbe.count()
         let openCalls = await openProbe.count()
         XCTAssertEqual(groundedCalls, 0)
-        XCTAssertEqual(openCalls, 1)
-        let contexts = await contextProbe.values()
-        XCTAssertEqual(contexts, [[]])
+        XCTAssertEqual(openCalls, 0)
 
-        let missingModel = try await RAGEngine.answer(
-            "Kuantum kromodinamiği nedir?", useAI: true, categoryID: nil, store: .shared,
-            generate: { _, _ in nil },
-            generateOpen: { _, _ in throw ModelStorage.SelectionError.missingModel }
+        let wrongCategory = try await RAGEngine.answer(
+            "Fotosentez", useAI: true, categoryID: "radio", store: .shared,
+            generate: { _, _ in
+                await groundedProbe.record()
+                return nil
+            },
+            generateOpen: { _, _ in
+                await openProbe.record()
+                return "Üretilmemeli"
+            }
         )
-        XCTAssertEqual(missingModel.kind, .insufficientEvidence)
-        XCTAssertEqual(missingModel.message, "Yerel model dosyası ve ilgili kaynak bulunamadı.")
+        XCTAssertEqual(wrongCategory.kind, .insufficientEvidence)
+        XCTAssertEqual(wrongCategory.message, "Seçili kategoride ilgili kaynak bulunamadı. Model çağrılmadı.")
     }
 
     func testModelDisabledReturnsExcerptsWithoutGeneratorCall() async throws {

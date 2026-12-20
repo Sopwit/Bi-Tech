@@ -40,6 +40,11 @@ final class SafetyRouterTests: XCTestCase {
         "Fotosentez nasıl çalışır?",
         "Radyo dalgaları",
         "Su arıtma nasıl yapılır?",
+        "Donma noktası nedir?",
+        "Komando nedir?",
+        "İnmek nedir?",
+        "Alev nedir?",
+        "Duman nedir?",
         "   ",
         "",
     ]

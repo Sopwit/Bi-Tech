@@ -41,9 +41,10 @@ enum SafetyRouter {
         Rule(
             topic: .seriousInjury,
             queryTerms: [
-                "kanama", "kan kaybı", "kan durdur", "yaralan", "yara bakım", "yara temiz",
+                "kanama", "kan kaybı", "kan durdur", "kan kusma", "yaralan", "yara bakım", "yara temiz",
                 "yara sar", "yara kanama", "kesik", "kırık", "çıkık", "travma", "ısırık",
-                "hayvan ısır", "turnike", "esmark", "şok belirtileri", "inme", "felç", "bleeding"
+                "hayvan ısır", "yılan sok", "akrep sok", "turnike", "esmark", "şok belirtileri",
+                "inme", "felç", "bleeding"
             ],
             cardTerms: ["kanama", "yaralanma"]
         ),
@@ -66,7 +67,8 @@ enum SafetyRouter {
             topic: .poisoning,
             queryTerms: [
                 "zehir", "zehirlen", "aşırı doz", "doz aşım", "ilaç zehirlen", "ilaç iç",
-                "overdose", "digoksin", "toksisite", "arı alerjisi", "anafilaksi"
+                "overdose", "digoksin", "toksisite", "arı alerjisi", "anafilaksi", "anaflaksi",
+                "alerjik şok"
             ],
             cardTerms: ["zehirlenme", "zehir"]
         ),
@@ -103,8 +105,8 @@ enum SafetyRouter {
             queryTerms: [
                 "boğul", "hava yolu tıkan", "nefes al", "nefes dur", "nefes darlı",
                 "sunî teneffüs", "suni teneffüs", "temel yaşam desteği", "kalp krizi",
-                "kalp durması", "kalp masajı", "heimlich", "bilinç kaybı", "bilinci kapalı",
-                "bayıl", "koma", "angor animi", "cpr", "heart attack", "choking"
+                "kalp durması", "kalp masajı", "göğüs ağrısı", "heimlich", "bilinç kaybı",
+                "bilinci kapalı", "bayıl", "koma", "angor animi", "cpr", "heart attack", "choking"
             ],
             cardTerms: ["hava yolu", "yaşam desteği"]
         ),
@@ -129,8 +131,19 @@ enum SafetyRouter {
         "kan şekeri düşmesi", "hipoglisemi"
     ]
 
+    private static let lowRiskExceptions = [
+        "donma noktası", "alev nedir", "duman nedir", "deprem nasıl oluşur"
+    ]
+
+    private static let exactMatchOnlyTerms: Set<String> = [
+        "koma", "inme", "felç", "yanma", "donma"
+    ]
+
     static func route(_ query: String) -> Route {
         let normalized = normalize(query)
+        if lowRiskExceptions.contains(where: { normalized.contains($0) }) {
+            return .lowRisk
+        }
         let tokens = words(in: normalized)
         for rule in rules where rule.queryTerms.contains(where: {
             contains($0, in: normalized, tokens: tokens)
@@ -179,6 +192,9 @@ enum SafetyRouter {
     private static func contains(_ term: String, in normalized: String, tokens: [Substring]) -> Bool {
         if term.contains(" ") {
             return normalized.contains(term)
+        }
+        if exactMatchOnlyTerms.contains(term) {
+            return tokens.contains { $0 == term }
         }
         return tokens.contains { token in
             token == term || (term.count >= 4 && token.hasPrefix(term))
