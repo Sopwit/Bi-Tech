@@ -22,7 +22,7 @@ final class SafetyRouterTests: XCTestCase {
         ("Güvenli su nasıl elde edilir?", .waterShelter),
         ("Barınma ihtiyacı var", .waterShelter),
         ("Gaz kaçağı şüphesi", .gasLeak),
-        ("Karbonmonoksit zehirlenmesi", .poisoning),
+        ("Karbonmonoksit zehirlenmesi", .gasLeak),
     ]
 
     private let ambiguousQueries = [

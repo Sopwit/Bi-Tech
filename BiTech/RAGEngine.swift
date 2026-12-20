@@ -44,14 +44,19 @@ struct Answer: Sendable {
 }
 
 enum RAGEngine {
-    static func answer(_ query: String, useAI: Bool, categoryID: String?) async throws -> Answer {
+    static func answer(
+        _ query: String,
+        useAI: Bool,
+        categoryID: String?,
+        onPartial: (@Sendable (String) -> Void)? = nil
+    ) async throws -> Answer {
         try await answer(
             query, useAI: useAI, categoryID: categoryID, store: .shared,
             generate: { query, evidence in
                 try await ModelStorage.shared.generateAnswer(query: query, evidence: evidence)
             },
             generateOpen: { query, context in
-                try await ModelStorage.shared.generateOpenAnswer(query: query, context: context)
+                try await ModelStorage.shared.generateOpenAnswer(query: query, context: context, onPartial: onPartial)
             }
         )
     }
@@ -84,13 +89,10 @@ enum RAGEngine {
             let matches = try await store.searchPassages(query, categoryID: categoryID)
             try Task.checkCancellation()
             if matches.isEmpty {
-                guard useAI else {
-                    let message = categoryID == nil
-                        ? "Yerel kütüphanede ilgili kaynak bulunamadı."
-                        : "Seçili kategoride ilgili kaynak bulunamadı."
-                    return Answer(kind: .insufficientEvidence, message: message, sources: [])
-                }
-                return try await openFallback(query: query, sources: [], generateOpen: generateOpen)
+                let message = categoryID == nil
+                    ? "Yerel kütüphanede ilgili kaynak bulunamadı. Model çağrılmadı."
+                    : "Seçili kategoride ilgili kaynak bulunamadı. Model çağrılmadı."
+                return Answer(kind: .insufficientEvidence, message: message, sources: [])
             }
             func excerpts(_ message: String) -> Answer {
                 Answer(kind: .sourceExcerpt, message: message, sources: matches)
@@ -127,7 +129,10 @@ enum RAGEngine {
                 }
             }
             try Task.checkCancellation()
-            return try await openFallback(query: query, sources: matches, generateOpen: generateOpen)
+            guard !eligible.isEmpty else {
+                return excerpts("Türkçe yanıt üretmek için doğrulanabilen CC BY-SA 4.0 kaynak pasajı yetersiz. Arama sonuçları gösteriliyor.")
+            }
+            return try await openFallback(query: query, sources: eligible, allMatches: matches, generateOpen: generateOpen)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -139,63 +144,58 @@ enum RAGEngine {
     private static func openFallback(
         query: String,
         sources: [Article],
+        allMatches: [Article],
         generateOpen: @escaping @Sendable (String, [Article]) async throws -> String?
     ) async throws -> Answer {
         do {
             guard let text = try await generateOpen(query, sources) else {
-                if sources.isEmpty {
-                    return Answer(kind: .insufficientEvidence, message: "Yerel model bu soru için yanıt üretemedi. Farklı şekilde sormayı deneyin.", sources: [])
-                }
-                return Answer(kind: .sourceExcerpt, message: "Kütüphane sonuçları gösteriliyor.", sources: sources)
+                return Answer(kind: .sourceExcerpt, message: "Kütüphane sonuçları gösteriliyor.", sources: allMatches)
             }
             try Task.checkCancellation()
             return Answer(
                 kind: .generalAI,
-                message: sources.isEmpty ? "Yerel model · Kaynak dışı" : "Yerel kütüphane destekli yanıt",
+                message: "Yerel kütüphane destekli yanıt",
                 sources: sources,
                 generatedText: text
             )
         } catch ModelStorage.SelectionError.missingModel {
-            if sources.isEmpty {
-                return Answer(kind: .insufficientEvidence, message: "Yerel model dosyası ve ilgili kaynak bulunamadı.", sources: [])
-            }
-            return Answer(kind: .sourceExcerpt, message: "Yerel model dosyası bulunamadı. Kütüphane sonuçları gösteriliyor.", sources: sources)
+            return Answer(kind: .sourceExcerpt, message: "Yerel model dosyası bulunamadı. Kütüphane sonuçları gösteriliyor.", sources: allMatches)
         } catch let failure as InferenceEngine.Failure {
             try Task.checkCancellation()
             let reason = failure.errorDescription ?? "Yerel model çalıştırılamadı."
-            if sources.isEmpty {
-                return Answer(kind: .unavailable, message: reason, sources: [])
-            }
-            return Answer(kind: .sourceExcerpt, message: "\(reason) Kütüphane sonuçları gösteriliyor.", sources: sources)
+            return Answer(kind: .sourceExcerpt, message: "\(reason) Kütüphane sonuçları gösteriliyor.", sources: allMatches)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             try Task.checkCancellation()
-            if sources.isEmpty {
-                return Answer(kind: .unavailable, message: "Yerel model dosyasına erişilemedi.", sources: [])
-            }
-            return Answer(kind: .sourceExcerpt, message: "Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.", sources: sources)
+            return Answer(kind: .sourceExcerpt, message: "Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.", sources: allMatches)
         }
     }
 
-    private static func emergencyAnswer(topic: SafetyRouter.Topic, store: KnowledgeStore) async throws -> Answer {
-        if let region = Locale.current.region?.identifier {
-            do {
-                let cards = try await store.approvedEmergencyCards(region: region)
-                try Task.checkCancellation()
-                if let card = SafetyRouter.card(for: topic, from: cards) {
-                    return Answer(
-                        kind: .emergencyCard,
-                        message: "Uzman onaylı acil bilgi kartı. Bu sorgu yerel modele gönderilmedi.",
-                        sources: [],
-                        emergencyCard: card
-                    )
-                }
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // A missing or unreadable package must still yield the safe redirect.
+    private static func approvedCardAnswer(topic: SafetyRouter.Topic, store: KnowledgeStore) async throws -> Answer? {
+        guard let region = Locale.current.region?.identifier else { return nil }
+        do {
+            let cards = try await store.approvedEmergencyCards(region: region)
+            try Task.checkCancellation()
+            if let card = SafetyRouter.card(for: topic, from: cards) {
+                return Answer(
+                    kind: .emergencyCard,
+                    message: "Uzman onaylı acil bilgi kartı. Bu sorgu yerel modele gönderilmedi.",
+                    sources: [],
+                    emergencyCard: card
+                )
             }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return nil
+        }
+        return nil
+    }
+
+    private static func emergencyAnswer(topic: SafetyRouter.Topic, store: KnowledgeStore) async throws -> Answer {
+        if let card = try await approvedCardAnswer(topic: topic, store: store) {
+            return card
         }
         return safeRedirect(
             "Bu konu için bölgenizde onaylı bir acil bilgi kartı bulunamadı. Acil bir durum varsa yerel acil yardım hizmetine ulaşın. Bu sorgu yerel modele gönderilmedi."

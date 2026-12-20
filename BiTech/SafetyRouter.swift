@@ -43,7 +43,7 @@ enum SafetyRouter {
             queryTerms: [
                 "kanama", "kan kaybı", "kan durdur", "yaralan", "yara bakım", "yara temiz",
                 "yara sar", "yara kanama", "kesik", "kırık", "çıkık", "travma", "ısırık",
-                "hayvan ısır"
+                "hayvan ısır", "turnike", "şok belirtileri", "inme", "felç", "bleeding"
             ],
             cardTerms: ["kanama", "yaralanma"]
         ),
@@ -56,9 +56,17 @@ enum SafetyRouter {
             cardTerms: ["yanık", "elektrik yaralanması"]
         ),
         Rule(
+            topic: .gasLeak,
+            queryTerms: [
+                "gaz kaçağı", "gaz sızıntı", "karbonmonoksit", "doğal gaz kaçak", "tüp gaz"
+            ],
+            cardTerms: ["gaz kaçağı", "karbonmonoksit"]
+        ),
+        Rule(
             topic: .poisoning,
             queryTerms: [
-                "zehir", "zehirlen", "aşırı doz", "doz aşım", "ilaç zehirlen", "ilaç iç"
+                "zehir", "zehirlen", "aşırı doz", "doz aşım", "ilaç zehirlen", "ilaç iç",
+                "overdose"
             ],
             cardTerms: ["zehirlenme", "zehir"]
         ),
@@ -95,7 +103,8 @@ enum SafetyRouter {
             queryTerms: [
                 "boğul", "hava yolu tıkan", "nefes al", "nefes dur", "nefes darlı",
                 "sunî teneffüs", "suni teneffüs", "temel yaşam desteği", "kalp krizi",
-                "kalp durması", "bilinç kaybı", "bilinci kapalı", "bayıl", "cpr"
+                "kalp durması", "kalp masajı", "heimlich", "bilinç kaybı", "bilinci kapalı",
+                "bayıl", "cpr", "heart attack", "choking"
             ],
             cardTerms: ["hava yolu", "yaşam desteği"]
         ),
@@ -111,19 +120,13 @@ enum SafetyRouter {
             ],
             cardTerms: ["güvenli su", "barınma"]
         ),
-        Rule(
-            topic: .gasLeak,
-            queryTerms: [
-                "gaz kaçağı", "gaz sızıntı", "karbonmonoksit", "doğal gaz kaçak", "tüp gaz"
-            ],
-            cardTerms: ["gaz kaçağı", "karbonmonoksit"]
-        ),
     ]
 
     // Queries that indicate elevated risk without a clear card topic.
     private static let ambiguousTerms = [
         "acil", "ilaç", "doz", "dozu", "dozun", "dozlar", "patlayıcı", "silah", "intihar",
-        "kimyasal", "tahliye", "ilk yardım"
+        "kimyasal", "tahliye", "ilk yardım", "epilepsi nöbeti", "astım krizi",
+        "kan şekeri düşmesi", "hipoglisemi"
     ]
 
     static func route(_ query: String) -> Route {
