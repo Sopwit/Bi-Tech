@@ -24,14 +24,14 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 | --- | ---: | ---: |
 | İlk yardım | 0 | 3 |
 | Doğal afetler | 31 | 0 |
-| Hayatta kalma | 28 | 0 |
-| Genel güvenlik | 3 | 2 |
-| Afet hazırlığı | 2 | 3 |
+| Hayatta kalma | 32 | 0 |
+| Genel güvenlik | 4 | 2 |
+| Afet hazırlığı | 9 | 3 |
 | İletişim | 15 | 0 |
-| Hijyen ve sanitasyon | 22 | 0 |
+| Hijyen ve sanitasyon | 24 | 0 |
 | Temel teknik bilgiler | 62 | 0 |
 
-Güncel SQLite paketi 55 OpenStax kavram özeti, 92 Türkçe Vikipedi girişi, 16 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`) ve 8 resmî kurum bağlantısını (toplam **171 kayıt**, **206 pasaj**, **142 kaynak**) içerir. `Hayatta kalma` ana kategorisi `Harita ve yön bulma` (17) ve `Barınma ve ekipman` (11) alt kategorilerine ayrılmıştır.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 92 Türkçe Vikipedi girişi, 30 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`) ve 8 resmî kurum bağlantısını (toplam **185 kayıt**, **259 pasaj**, **156 kaynak**) içerir. `Hayatta kalma` ana kategorisi `Harita ve yön bulma` ve `Barınma ve ekipman` alt kategorilerine ayrılmıştır. 109 başlık `BiTech/LibraryImages/` altındaki çevrim dışı görsellerle eşleştirilmiştir.
 
 Önerilen cihaz içi model: `unsloth/Qwen3-1.7B-GGUF` (`Qwen3-1.7B-Q4_K_M.gguf`, `1_107_409_472` bayt, SHA-256: `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`). Önceki `Qwen3-0.6B-Q4_K_M` dosyası geriye dönük uyumluluk için desteklenmeye devam eder.
 
