@@ -40,8 +40,17 @@ Aşağıdaki içerikler model bağlamının dışında tutulur.
 
 ## 5. `InferenceEngine` doğrulama kuralları
 
-Üretilen her satır `kaynak_no|Türkçe cümle` biçiminde ayrıştırılır ve şu kontrollerden geçer:
+Katı kaynak modunda (`strictGroundedOnly = true`) üretilen her satır `kaynak_no|Türkçe cümle` biçiminde ayrıştırılır ve şu kontrollerden geçer:
 - En fazla 2 farklı kaynak numarası
 - Uzunluk `5...350` karakter, URL içermemesi ve `SafetyRouter.isLowRisk(statement)`
 - **Sayısal destek:** Ondalık virgül/nokta (`,` → `.`) ve eksi işareti (`−` → `-`) normalize edilir; ayrıca Türkçe sayı sözcükleri (`sıfır`–`doksan`, `yüz`, `bin`) denetlenir. İddiadaki hiçbir sayı kaynak pasajda yoksa iddia reddedilir.
 - **İkinci model geçişi:** Bağımsız bağlamda yalnızca soru, iddia ve dayanak pasajı görülür; çıktı `EVET` değilse iddia gösterilmez.
+
+## 6. Sohbet odaklı yardımcı mod (`strictGroundedOnly = false`)
+
+Varsayılan kullanıcı ayarında (`Ayarlar → Yerel AI → Katı kaynak modu` kapalıyken):
+- `SafetyRouter` yine modelden **önce** çalışır; kritik, karışık niyetli acil ve belirsiz yüksek riskli sorgularda model çağrılmaz.
+- Kütüphanede eşleşme varsa (`CC BY-SA 4.0` veya `Bi-Tech Özgün Rehber`) kaynak pasajlarıyla birlikte canlı akışta yanıt üretilir (`Yerel model · Kütüphane destekli yanıt`).
+- Kütüphanede eşleşme yoksa model kendi genel bilgisinden yardımcı olur (`Yerel model · Kütüphane dışı yardımcı yanıt`).
+- Yanıt bütçesi dinamik olarak `min(768, n_ctx - prompt.count)` ile belirlenir; önceki sohbet bağlamı yalnızca mevcut soru bağlantılıysa kullanılır (konu kayması ve alakasız kaynak karışmasını önlemek için).
+- Kısa arka plan geçişlerinde üretim `UIBackgroundTask` ile devam eder.

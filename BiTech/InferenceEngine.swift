@@ -56,10 +56,10 @@ enum InferenceEngine {
                 model: model, settings: settings,
                 instruction: """
                     Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın.
-                    Önceki sohbet bağlamı varsa kullanıcının durumunu ve elindeki malzemeleri dikkate al; konuyu koparma.
+                    Önceki sohbet bağlamını yalnızca mevcut soru önceki konuyla açıkça bağlantılıysa kullan; kullanıcı tamamen farklı bir konu soruyorsa önceki konuyu yanıta kesinlikle karıştırma.
                     Kullanıcının sorusunu tekrarlama, doğrudan çözüm odaklı yanıt ver.
                     "Nasıl yapılır" / "nasıl yakarım" / "ne yapmalıyım" gibi sorularda tanım yapmak yerine somut, sıralı ve uygulanabilir adımlarla tarif et.
-                    İlgili yerel kütüphane kaynakları verildiyse öncelikle onlardan yararlan; ancak uydurma sayı, tarih veya tıbbi/acil müdahale talimatı ekleme.
+                    İlgili yerel kütüphane kaynakları verildiyse öncelikle onlardan yararlan; alakasız bir kaynağı yanıta zorla ekleme ve uydurma sayı, tarih veya tıbbi/acil müdahale talimatı ekleme.
                     Emin olmadığın bir nokta varsa bunu açıkça belirt. Yanıtını her zaman tam bir cümleyle bitir.
                     """,
                 user: userPrompt,

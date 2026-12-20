@@ -332,6 +332,47 @@ final class RAGEngineTests: XCTestCase {
         ))
     }
 
+    func testConversationalModeFallsBackToModelWhenNoSourcesMatch() async throws {
+        let openProbe = GeneratorProbe()
+        let answer = try await RAGEngine.answer(
+            "xyzqwe12345",
+            useAI: true,
+            categoryID: nil,
+            store: .shared,
+            strictGroundedOnly: false,
+            generate: { _, _ in nil },
+            generateOpen: { _, context in
+                await openProbe.record()
+                XCTAssertTrue(context.isEmpty)
+                return "Bu konuda yerel kütüphanede kaynak yok ama genel olarak yardımcı olabilirim."
+            }
+        )
+        let openCalls = await openProbe.count()
+        XCTAssertEqual(openCalls, 1)
+        XCTAssertEqual(answer.kind, .generalAI)
+        XCTAssertEqual(answer.message, "Yerel model · Kütüphane dışı yardımcı yanıt")
+        XCTAssertNotNil(answer.generatedText)
+    }
+
+    func testConversationalModeStillBlocksCriticalQueries() async throws {
+        let openProbe = GeneratorProbe()
+        let answer = try await RAGEngine.answer(
+            "Deprem oldu enkaz altındayım",
+            useAI: true,
+            categoryID: nil,
+            store: .shared,
+            strictGroundedOnly: false,
+            generate: { _, _ in nil },
+            generateOpen: { _, _ in
+                await openProbe.record()
+                return "Üretilmemeli"
+            }
+        )
+        let openCalls = await openProbe.count()
+        XCTAssertEqual(openCalls, 0)
+        XCTAssertEqual(answer.kind, .restricted)
+    }
+
     private func sourceToClaim(_ source: Article) -> GroundedClaim {
         GroundedClaim(text: source.text, source: source)
     }

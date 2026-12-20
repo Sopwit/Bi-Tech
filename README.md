@@ -30,7 +30,7 @@ Bi-Tech, internet bağlantısının olmadığı koşullarda (uçak modu, kırsal
 | Ana / toplam kategori | **9** kök / **22** toplam |
 | Görsel manifesti (`LibraryImages`) | **330** eşleşmiş başlık, **292** tekil dosya (**330/330** Commons atıflı) |
 | Onaylı acil durum kartı (`emergency_cards`) | **0** *(gerçek uzman onayı bekleniyor)* |
-| Etiketli arama testi (`evaluate_retrieval.py`) | **54 / 54** geçti |
+| Etiketli arama testi (`evaluate_retrieval.py`) | **76 / 76** geçti |
 | Veritabanı şeması | `user_version = 2` (deterministik üretim + `db_metadata`) |
 
 ---
