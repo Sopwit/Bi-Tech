@@ -54,9 +54,16 @@ struct EmergencyCard: Identifiable, Sendable {
 actor KnowledgeStore {
     static let shared = KnowledgeStore()
     private let databasePath: String?
+    private var cachedConnection: OpaquePointer?
 
     init(databasePath: String? = nil) {
         self.databasePath = databasePath
+    }
+
+    deinit {
+        if let cachedConnection {
+            sqlite3_close(cachedConnection)
+        }
     }
 
     private static let questionWords: Set<Substring> = [
@@ -115,6 +122,9 @@ actor KnowledgeStore {
     }
 
     private func openDatabase() throws -> OpaquePointer {
+        if let cachedConnection {
+            return cachedConnection
+        }
         let path: String
         if let databasePath {
             path = databasePath
@@ -131,15 +141,22 @@ actor KnowledgeStore {
             sqlite3_close(database)
             throw StoreError.openFailed
         }
+        cachedConnection = database
         return database
     }
 
     func categories() throws -> [LibraryCategory] {
         let database = try openDatabase()
-        defer { sqlite3_close(database) }
 
         let sql = """
-            WITH indexed_articles AS (
+            WITH RECURSIVE descendants(root_id, id) AS (
+                SELECT id, id FROM categories
+                UNION ALL
+                SELECT d.root_id, c.id
+                FROM categories c
+                JOIN descendants d ON c.parent_id = d.id
+            ),
+            indexed_articles AS (
                 SELECT DISTINCT a.id, a.category_id
                 FROM chunks c
                 JOIN articles a ON a.id = c.article_id
@@ -148,8 +165,8 @@ actor KnowledgeStore {
             )
             SELECT category.id, category.name, category.parent_id, COUNT(DISTINCT a.id)
             FROM categories category
-            JOIN categories leaf ON leaf.id = category.id OR leaf.parent_id = category.id
-            LEFT JOIN indexed_articles a ON a.category_id = leaf.id
+            JOIN descendants d ON d.root_id = category.id
+            LEFT JOIN indexed_articles a ON a.category_id = d.id
             GROUP BY category.id, category.name, category.parent_id, category.sort_order
             ORDER BY category.parent_id IS NOT NULL, category.sort_order, category.id
             """
@@ -180,7 +197,6 @@ actor KnowledgeStore {
 
     func databaseMetadata() throws -> [String: String] {
         let database = try openDatabase()
-        defer { sqlite3_close(database) }
 
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -203,7 +219,6 @@ actor KnowledgeStore {
 
     func approvedEmergencyCards(region: String) throws -> [EmergencyCard] {
         let database = try openDatabase()
-        defer { sqlite3_close(database) }
         let sql = """
             SELECT id, topic, approved_text, source, source_url, source_revision,
                    license, reviewed_at, expires_at
@@ -248,7 +263,6 @@ actor KnowledgeStore {
 
     func suggestedPrompts(categoryID: String? = nil, limit: Int = 3) throws -> [String] {
         let database = try openDatabase()
-        defer { sqlite3_close(database) }
 
         let sql = """
             SELECT a.title
@@ -445,7 +459,6 @@ actor KnowledgeStore {
 
     func verifiedClaims(for sources: [Article], query: String) throws -> [GroundedClaim]? {
         let database = try openDatabase()
-        defer { sqlite3_close(database) }
         let sql = "SELECT body, sha256, section, ordinal FROM chunks WHERE id = ?1 AND article_id = ?2"
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }

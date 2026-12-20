@@ -203,13 +203,53 @@ enum InferenceEngine {
         return claims
     }
 
+    private static let turkishNumberWords: [String: String] = [
+        "sıfır": "0", "bir": "1", "iki": "2", "üç": "3", "dört": "4",
+        "beş": "5", "altı": "6", "yedi": "7", "sekiz": "8", "dokuz": "9",
+        "on": "10", "yirmi": "20", "otuz": "30", "kırk": "40", "elli": "50",
+        "altmış": "60", "yetmiş": "70", "seksen": "80", "doksan": "90",
+        "yüz": "100", "bin": "1000"
+    ]
+
     private static func numbers(in text: String) -> Set<String> {
         let pattern = #/[+−-]?\d+(?:[.,]\d+)*/#
-        return Set(text.matches(of: pattern).map {
+        var values = Set(text.matches(of: pattern).map {
             String($0.0)
                 .replacingOccurrences(of: "−", with: "-")
                 .replacingOccurrences(of: ",", with: ".")
         })
+        let tokens = text.lowercased(with: Locale(identifier: "tr"))
+            .split { !$0.isLetter }
+            .map(String.init)
+        for token in tokens {
+            if let numeric = turkishNumberWords[token] {
+                values.insert(numeric)
+            }
+        }
+        return values
+    }
+
+    private final class AbortFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cancelled = false
+
+        func cancel() {
+            lock.lock()
+            cancelled = true
+            lock.unlock()
+        }
+
+        var isCancelled: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return cancelled
+        }
+    }
+
+    private static let llamaAbortCallback: ggml_abort_callback = { data in
+        guard let data else { return false }
+        let flag = Unmanaged<AbortFlag>.fromOpaque(data).takeUnretainedValue()
+        return flag.isCancelled || Task.isCancelled
     }
 
     private static func complete(
@@ -224,6 +264,18 @@ enum InferenceEngine {
         guard let vocabulary = llama_model_get_vocab(model) else { throw Failure.model }
         guard let context = llama_init_from_model(model, settings) else { throw Failure.context }
         defer { llama_free(context) }
+
+        let abortFlag = AbortFlag()
+        let abortRef = Unmanaged.passRetained(abortFlag)
+        llama_set_abort_callback(context, llamaAbortCallback, abortRef.toOpaque())
+        defer {
+            llama_set_abort_callback(context, nil, nil)
+            abortRef.release()
+        }
+        if Task.isCancelled {
+            abortFlag.cancel()
+            throw CancellationError()
+        }
 
         func tokenize(_ text: String, special: Bool) throws -> [llama_token] {
             var result = [llama_token](repeating: 0, count: 2048)

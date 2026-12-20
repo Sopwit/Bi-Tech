@@ -21,6 +21,7 @@
 		B10000000000000000000091 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000090 /* PrivacyInfo.xcprivacy */; };
 		B10000000000000000000048 /* SafetyRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000043 /* SafetyRouterTests.swift */; };
 		B10000000000000000000049 /* RAGEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* RAGEngineTests.swift */; };
+		B10000000000000000000093 /* ModelAndEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000092 /* ModelAndEngineTests.swift */; };
 		B10000000000000000000050 /* KnowledgeStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000045 /* KnowledgeStoreTests.swift */; };
 		B10000000000000000000051 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000046 /* TestSupport.swift */; };
 		B10000000000000000000052 /* retrieval-cases.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000047 /* retrieval-cases.tsv */; };
@@ -67,6 +68,7 @@
 		B10000000000000000000041 /* BiTechTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiTechTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000043 /* SafetyRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyRouterTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000044 /* RAGEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEngineTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000092 /* ModelAndEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelAndEngineTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000045 /* KnowledgeStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeStoreTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000046 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		B10000000000000000000047 /* retrieval-cases.tsv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "retrieval-cases.tsv"; path = "../tools/retrieval-cases.tsv"; sourceTree = "<group>"; };
@@ -133,6 +135,7 @@
 			children = (
 				B10000000000000000000043 /* SafetyRouterTests.swift */,
 				B10000000000000000000044 /* RAGEngineTests.swift */,
+				B10000000000000000000092 /* ModelAndEngineTests.swift */,
 				B10000000000000000000045 /* KnowledgeStoreTests.swift */,
 				B10000000000000000000046 /* TestSupport.swift */,
 				B10000000000000000000047 /* retrieval-cases.tsv */,
@@ -249,6 +252,7 @@
 			files = (
 				B10000000000000000000048 /* SafetyRouterTests.swift in Sources */,
 				B10000000000000000000049 /* RAGEngineTests.swift in Sources */,
+				B10000000000000000000093 /* ModelAndEngineTests.swift in Sources */,
 				B10000000000000000000050 /* KnowledgeStoreTests.swift in Sources */,
 				B10000000000000000000051 /* TestSupport.swift in Sources */,
 			);

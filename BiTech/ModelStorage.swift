@@ -13,6 +13,8 @@ actor ModelStorage {
     static let legacy06BSHA256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
     private static let legacy06BBytes = 484_220_320
 
+    static let stateChangedNotification = Notification.Name("BiTechModelStorageStateChanged")
+
     enum SelectionError: Error { case missingModel }
 
     enum ImportError: LocalizedError {
@@ -47,6 +49,38 @@ actor ModelStorage {
         return try url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
     }
 
+    func verifyInstalledModel(expectedHash: String? = nil) throws -> InstalledModel {
+        NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": true])
+        defer {
+            NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": false])
+        }
+        let url = try directory().appendingPathComponent("active.gguf")
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw SelectionError.missingModel
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        guard let magic = try handle.read(upToCount: 4), magic == Data("GGUF".utf8) else {
+            throw ImportError.invalidFile
+        }
+        var hash = SHA256()
+        hash.update(data: magic)
+        var bytes: Int64 = 4
+        while let block = try handle.read(upToCount: 1 << 20), !block.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data: block)
+            bytes += Int64(block.count)
+        }
+        let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+        if let expectedHash {
+            let normalized = expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if normalized.count == 64 && digest != normalized {
+                throw ImportError.hashMismatch
+            }
+        }
+        return InstalledModel(bytes: bytes, sha256: digest)
+    }
+
     func generateAnswer(query: String, evidence: [GroundedClaim]) throws -> [GroundedClaim]? {
         let url = try directory().appendingPathComponent("active.gguf")
         guard FileManager.default.fileExists(atPath: url.path) else { throw SelectionError.missingModel }
@@ -69,6 +103,10 @@ actor ModelStorage {
     }
 
     func remove() throws {
+        NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": true])
+        defer {
+            NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": false])
+        }
         let url = try directory().appendingPathComponent("active.gguf")
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
@@ -76,6 +114,10 @@ actor ModelStorage {
     }
 
     func install(_ source: URL, expectedHash: String) throws -> InstalledModel {
+        NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": true])
+        defer {
+            NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": false])
+        }
         let expected = expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard expected.utf8.count == 64, expected.utf8.allSatisfy({
             (48...57).contains($0) || (97...102).contains($0)
