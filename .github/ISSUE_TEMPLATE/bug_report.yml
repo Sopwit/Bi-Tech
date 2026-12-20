@@ -1,0 +1,39 @@
+name: Hata bildirimi
+description: Uygulama, arama, model veya CLI'da karşılaştığınız bir hatayı bildirin.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Hata özeti
+      placeholder: Ne oldu, ne bekliyordunuz?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Uygulama / commit sürümü
+      placeholder: Örn. v0.1.0-ios-prototype (d2927fa)
+  - type: input
+    id: device
+    attributes:
+      label: Cihaz ve iOS sürümü
+      placeholder: Örn. iPhone 13, iOS 27.3
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Asistan modu
+      options:
+        - Sohbet odaklı mod (varsayılan)
+        - Katı kaynak modu (strictGroundedOnly)
+        - Yerel AI kapalı (yalnızca kütüphane)
+        - CLI (bi-tech)
+  - type: textarea
+    id: steps
+    attributes:
+      label: Yeniden üretme adımları
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true

@@ -1,0 +1,16 @@
+name: Özellik önerisi
+description: Bi-Tech için yeni bir özellik veya iyileştirme önerin.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Çözmek istediğiniz ihtiyaç
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Önerilen çözüm
+    validations:
+      required: true

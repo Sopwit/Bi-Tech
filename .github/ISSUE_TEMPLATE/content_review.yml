@@ -1,0 +1,29 @@
+name: İçerik / acil kart incelemesi
+description: Kütüphane kaydı düzeltmesi veya uzman onaylı acil durum kartı önerisi.
+labels: ["content", "safety"]
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: Konu veya taslak ID
+      placeholder: Örn. draft-poisoning veya İzbarço bağı
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Önerilen düzeltme veya inceleme notu
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Resmî kaynak URL (https://)
+      placeholder: https://www.afad.gov.tr/...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Doğrulama
+      options:
+        - label: Kaynak lisansı ve revizyon tarihi kontrol edildi.
+        - label: Bu değişiklik güvenlik/tıbbi müdahale içeriyorsa uzman onayı gerekiyor.

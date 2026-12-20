@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Dokümantasyon
+    url: https://github.com/Sopwit/Bi-Tech/tree/main/docs
+    about: Mimari, güvenlik, veri hattı ve kurulum belgeleri.
+  - name: Güvenlik ve acil içerik bildirimi
+    url: https://github.com/Sopwit/Bi-Tech/blob/main/SECURITY.md
+    about: Güvenlik açığı veya tehlikeli/yanlış acil durum bilgisi bildirimi için.
