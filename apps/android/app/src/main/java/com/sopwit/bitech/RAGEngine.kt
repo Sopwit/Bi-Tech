@@ -15,6 +15,7 @@ object RAGEngine {
         searchPassages: (String, String?) -> List<Article>,
         approvedCards: (String) -> List<EmergencyCard>,
         generateOpen: (suspend (String, List<Article>) -> String?)? = null,
+        generateGrounded: (suspend (String, List<GroundedClaim>) -> List<GroundedClaim>?)? = null,
     ): Answer {
         when (val route = SafetyRouter.route(query)) {
             is SafetyRouter.Route.Emergency -> {
@@ -96,6 +97,24 @@ object RAGEngine {
                     generatedText = text,
                 )
             }
+        }
+
+        if (strictGroundedOnly && generateGrounded != null && eligible.isNotEmpty()) {
+            val evidence = eligible.map { GroundedClaim(text = it.text, source = it, excerpt = it.text) }
+            val verified = generateGrounded(query, evidence)
+            if (!verified.isNullOrEmpty()) {
+                return Answer(
+                    kind = AnswerKind.GROUNDED_SUMMARY,
+                    message = "Qwen3 · Kaynaklı Türkçe yanıt",
+                    sources = verified.map { it.source },
+                    claims = verified,
+                )
+            }
+            return Answer(
+                AnswerKind.SOURCE_EXCERPT,
+                "Doğrulanmış özet üretilemedi. Kütüphane sonuçları gösteriliyor.",
+                matches,
+            )
         }
 
         return Answer(

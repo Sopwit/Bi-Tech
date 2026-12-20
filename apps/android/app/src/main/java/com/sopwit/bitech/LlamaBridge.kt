@@ -2,13 +2,17 @@ package com.sopwit.bitech
 
 /**
  * JNI wrapper for libbitech_llama.so (llama.cpp on Android NDK).
- * Gracefully degrades to unavailable when compiled without LLAMA_CPP_DIR.
+ * Supports live token streaming via onPartial callback and graceful abort.
+ * Degrades cleanly to unavailable when compiled without LLAMA_CPP_DIR.
  */
 object LlamaBridge {
     private val loaded: Boolean = runCatching {
         System.loadLibrary("bitech_llama")
         true
     }.getOrDefault(false)
+
+    @Volatile
+    private var activePartialListener: ((String) -> Unit)? = null
 
     val isAvailable: Boolean
         get() = loaded && runCatching { nativeHasEngine() }.getOrDefault(false)
@@ -17,20 +21,37 @@ object LlamaBridge {
         if (loaded) runCatching { nativeAbort() }
     }
 
+    @Suppress("unused") // Invoked from JNI (llama_bridge.cpp)
+    private fun onNativePartial(text: String) {
+        val cleaned = text
+            .replace("<think>", "")
+            .replace("</think>", "")
+            .trim()
+        if (cleaned.isNotEmpty()) {
+            activePartialListener?.invoke(cleaned)
+        }
+    }
+
     fun generate(
         modelPath: String,
         systemPrompt: String,
         userPrompt: String,
         maxTokens: Int = 768,
+        onPartial: ((String) -> Unit)? = null,
     ): String? {
         if (!isAvailable) return null
-        return runCatching {
-            nativeGenerate(modelPath, systemPrompt, userPrompt, maxTokens)
-        }.getOrNull()
-            ?.replace("<think>", "")
-            ?.replace("</think>", "")
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+        activePartialListener = onPartial
+        return try {
+            runCatching {
+                nativeGenerate(modelPath, systemPrompt, userPrompt, maxTokens, onPartial != null)
+            }.getOrNull()
+                ?.replace("<think>", "")
+                ?.replace("</think>", "")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        } finally {
+            activePartialListener = null
+        }
     }
 
     private external fun nativeHasEngine(): Boolean
@@ -40,5 +61,6 @@ object LlamaBridge {
         systemPrompt: String,
         userPrompt: String,
         maxTokens: Int,
+        emitPartial: Boolean,
     ): String?
 }

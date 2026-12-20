@@ -156,6 +156,7 @@ jobs:
           python3 tools/build_db.py
           mkdir -p apps/android/app/src/main/assets
           cp BiTech/knowledge.db apps/android/app/src/main/assets/knowledge.db
+          cp -r BiTech/LibraryImages apps/android/app/src/main/assets/LibraryImages
       - name: Run Android unit tests and assemble Debug APK
         working-directory: apps/android
         run: gradle testDebugUnitTest assembleDebug --no-daemon

@@ -18,3 +18,4 @@ __pycache__/
 /apps/android/app/build/
 /apps/android/local.properties
 /apps/android/app/src/main/assets/knowledge.db
+/apps/android/app/src/main/assets/LibraryImages/

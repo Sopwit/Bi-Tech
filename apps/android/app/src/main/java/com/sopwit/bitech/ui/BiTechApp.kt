@@ -1,15 +1,15 @@
 package com.sopwit.bitech.ui
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,11 +18,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sopwit.bitech.*
 import kotlinx.coroutines.Dispatchers
@@ -38,12 +42,18 @@ private enum class MainTab(val label: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
+fun BiTechApp(
+    store: KnowledgeStore,
+    modelStorage: ModelStorage,
+    imageStore: LibraryImageStore,
+) {
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var useAI by remember { mutableStateOf(true) }
     var strictGroundedOnly by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
+    var showStories by remember { mutableStateOf(false) }
+    var selectedStory by remember { mutableStateOf<Article?>(null) }
     var activeCategoryID by remember { mutableStateOf<String?>(null) }
     var showLibrary by remember { mutableStateOf(false) }
     var selectedArticle by remember { mutableStateOf<Article?>(null) }
@@ -65,6 +75,8 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
                         when {
                             showLicenses -> "Üçüncü taraf lisansları"
                             showSettings -> "Ayarlar"
+                            selectedStory != null -> selectedStory?.title ?: "Okuma"
+                            showStories -> "Hikâyeler ve Okuma"
                             selectedArticle != null -> selectedArticle?.title ?: "Kaynak"
                             showLibrary -> "Kütüphane"
                             else -> selectedTab.label
@@ -72,11 +84,13 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
                     )
                 },
                 navigationIcon = {
-                    if (showLicenses || showSettings || showLibrary || selectedArticle != null) {
+                    if (showLicenses || showSettings || showLibrary || selectedArticle != null || showStories || selectedStory != null) {
                         IconButton(onClick = {
                             when {
                                 showLicenses -> showLicenses = false
                                 showSettings -> showSettings = false
+                                selectedStory != null -> selectedStory = null
+                                showStories -> showStories = false
                                 selectedArticle != null -> selectedArticle = null
                                 showLibrary -> showLibrary = false
                             }
@@ -86,7 +100,7 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
                     }
                 },
                 actions = {
-                    if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null) {
+                    if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null && !showStories && selectedStory == null) {
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Ayarlar")
                         }
@@ -95,7 +109,7 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
             )
         },
         bottomBar = {
-            if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null) {
+            if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null && !showStories && selectedStory == null) {
                 NavigationBar {
                     MainTab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -120,7 +134,7 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when {
-                showLicenses -> LicensesScreen()
+                showLicenses -> LicensesScreen(imageStore = imageStore)
                 showSettings -> SettingsScreen(
                     useAI = useAI,
                     onUseAIChange = { useAI = it },
@@ -130,15 +144,17 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
                     metadata = metadata,
                     onOpenLicenses = { showLicenses = true },
                 )
-                selectedArticle != null -> ArticleDetailScreen(selectedArticle!!)
+                selectedStory != null -> StoryReaderScreen(selectedStory!!)
+                showStories -> StoriesListScreen(store = store, onSelectStory = { selectedStory = it })
+                selectedArticle != null -> ArticleDetailScreen(selectedArticle!!, imageStore = imageStore)
                 showLibrary -> LibraryScreen(
                     store = store,
-                    categories = categories,
+                    imageStore = imageStore,
                     initialCategoryID = activeCategoryID,
                     onSelectArticle = { selectedArticle = it },
                 )
                 selectedTab == MainTab.HOME -> HomeScreen(
-                    categories = categories.filter { it.parentID == null },
+                    categories = categories.filter { it.parentID == null && it.id != "stories" },
                     onOpenSearch = {
                         activeCategoryID = null
                         showLibrary = true
@@ -147,6 +163,7 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
                         activeCategoryID = it
                         showLibrary = true
                     },
+                    onOpenStories = { showStories = true },
                 )
                 selectedTab == MainTab.ASSISTANT -> AssistantScreen(
                     useAI = useAI,
@@ -164,10 +181,39 @@ fun BiTechApp(store: KnowledgeStore, modelStorage: ModelStorage) {
 }
 
 @Composable
+private fun LibraryAsyncImage(
+    title: String,
+    imageStore: LibraryImageStore,
+    height: Dp,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, title) {
+        value = imageStore.loadBitmap(title)
+    }
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(Color(0xFFE5E9E6)),
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
 private fun HomeScreen(
     categories: List<LibraryCategory>,
     onOpenSearch: () -> Unit,
     onSelectCategory: (String) -> Unit,
+    onOpenStories: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -190,6 +236,22 @@ private fun HomeScreen(
                     Icon(Icons.Default.Search, contentDescription = null)
                     Spacer(Modifier.width(10.dp))
                     Text("Türkçe bilgi ara", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenStories),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.MenuBook, contentDescription = null, tint = FieldPalette.Forest)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Hikâyeler ve Okuma", fontWeight = FontWeight.SemiBold)
+                        Text("Çevrim dışı tam metin okuma rafı (RAG dışı)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }
             }
         }
@@ -220,9 +282,37 @@ private fun HomeScreen(
 }
 
 @Composable
+private fun StoriesListScreen(store: KnowledgeStore, onSelectStory: (Article) -> Unit) {
+    val stories by produceState(initialValue = emptyList<Article>()) {
+        value = withContext(Dispatchers.IO) { runCatching { store.stories() }.getOrDefault(emptyList()) }
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(stories, key = { it.id }) { story ->
+            Card(modifier = Modifier.fillMaxWidth().clickable { onSelectStory(story) }) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(story.title, fontWeight = FontWeight.Medium)
+                    Text(story.source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryReaderScreen(story: Article) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text(story.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item { Text(story.text, style = MaterialTheme.typography.bodyLarge, lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.25f) }
+        item {
+            Text("${story.source} · ${story.license}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 private fun LibraryScreen(
     store: KnowledgeStore,
-    categories: List<LibraryCategory>,
+    imageStore: LibraryImageStore,
     initialCategoryID: String?,
     onSelectArticle: (Article) -> Unit,
 ) {
@@ -255,9 +345,24 @@ private fun LibraryScreen(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(articles, key = { it.id }) { article ->
                     Card(modifier = Modifier.fillMaxWidth().clickable { onSelectArticle(article) }) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(article.title, fontWeight = FontWeight.Medium)
-                            Text("${article.category} · ${article.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (imageStore.entry(article.title) != null) {
+                                LibraryAsyncImage(
+                                    title = article.title,
+                                    imageStore = imageStore,
+                                    height = 44.dp,
+                                    cornerRadius = 8.dp,
+                                    modifier = Modifier.width(44.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(article.title, fontWeight = FontWeight.Medium)
+                                Text("${article.category} · ${article.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -267,9 +372,28 @@ private fun LibraryScreen(
 }
 
 @Composable
-private fun ArticleDetailScreen(article: Article) {
+private fun ArticleDetailScreen(article: Article, imageStore: LibraryImageStore) {
     val context = LocalContext.current
+    val imageEntry = remember(article.title) { imageStore.entry(article.title) }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (imageEntry != null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LibraryAsyncImage(
+                        title = article.title,
+                        imageStore = imageStore,
+                        height = 200.dp,
+                        cornerRadius = 12.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val attribution = buildString {
+                        append("Görsel: ${imageEntry.license}")
+                        imageEntry.author?.let { append(" · $it") }
+                    }
+                    Text(attribution, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         item { Text(article.text, style = MaterialTheme.typography.bodyLarge) }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -305,6 +429,7 @@ private fun AssistantScreen(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var input by remember { mutableStateOf("") }
+    var streamingText by remember { mutableStateOf("") }
 
     fun send(raw: String, replaceLast: Boolean = false) {
         val term = raw.trim()
@@ -320,9 +445,11 @@ private fun AssistantScreen(
             messages.add(ChatMessage(role = ChatRole.USER, text = term))
             input = ""
         }
+        streamingText = ""
         onSetGenerating(true)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
+                val modelReady = modelStorage.installedBytes() != null && LlamaBridge.isAvailable
                 RAGEngine.answer(
                     query = term,
                     useAI = useAI,
@@ -330,7 +457,7 @@ private fun AssistantScreen(
                     strictGroundedOnly = strictGroundedOnly,
                     searchPassages = { q, cat -> store.search(q, cat, passages = true) },
                     approvedCards = { region -> store.approvedEmergencyCards(region) },
-                    generateOpen = if (modelStorage.installedBytes() != null && LlamaBridge.isAvailable) {
+                    generateOpen = if (modelReady) {
                         { q, ctx ->
                             val refs = ctx.take(3).joinToString("\n\n") { "Başlık: ${it.title}\n${it.text.take(700)}" }
                             val userPrompt = buildString {
@@ -343,11 +470,38 @@ private fun AssistantScreen(
                                 systemPrompt = "Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın. Önceki bağlamı yalnızca ilgiliyse kullan. Nasıl yapılır sorularında somut adımlarla tarif et.",
                                 userPrompt = userPrompt,
                                 maxTokens = 768,
+                                onPartial = { partial -> streamingText = partial },
                             )
+                        }
+                    } else null,
+                    generateGrounded = if (modelReady) {
+                        { q, evidence ->
+                            val sources = evidence.mapIndexed { idx, item ->
+                                "[${idx + 1}] ${item.source.title}\n${item.text}"
+                            }.joinToString("\n\n")
+                            val draft = LlamaBridge.generate(
+                                modelPath = modelStorage.activeModelFile.absolutePath,
+                                systemPrompt = "Türkçe yanıtla. En fazla iki kısa kaynaklı iddia yaz. Biçim: kaynak_no|Türkçe cümle. Yetersizse 0 yaz.",
+                                userPrompt = "Soru: $q\n\nKaynaklar:\n$sources",
+                                maxTokens = 180,
+                            ) ?: return@answer null
+                            val proposed = ClaimVerifier.citedClaims(draft, evidence) ?: return@answer null
+                            if (proposed.isEmpty()) return@answer emptyList()
+                            val review = proposed.mapIndexed { idx, c ->
+                                "${idx + 1}. İddia: ${c.text}\nDayanak: ${c.excerpt.orEmpty()}"
+                            }.joinToString("\n\n")
+                            val verdict = LlamaBridge.generate(
+                                modelPath = modelStorage.activeModelFile.absolutePath,
+                                systemPrompt = "Yalnızca her iddia dayanağından açıkça çıkıyorsa EVET, aksi halde HAYIR yaz.",
+                                userPrompt = "Soru: $q\n\n$review",
+                                maxTokens = 8,
+                            ) ?: return@answer null
+                            if (ClaimVerifier.isAffirmativeVerdict(verdict)) proposed else null
                         }
                     } else null,
                 )
             }
+            streamingText = ""
             messages.add(ChatMessage(role = ChatRole.ASSISTANT, text = result.message, answer = result))
             onSetGenerating(false)
         }
@@ -361,6 +515,7 @@ private fun AssistantScreen(
             items(messages, key = { it.id }) { msg ->
                 val isUser = msg.role == ChatRole.USER
                 val shareText = msg.answer?.generatedText
+                    ?: msg.answer?.claims?.takeIf { it.isNotEmpty() }?.joinToString("\n\n") { it.text }
                     ?: msg.answer?.sources?.firstOrNull()?.let { "${it.title}\n\n${it.text}" }
                     ?: msg.text
                 Row(
@@ -400,6 +555,16 @@ private fun AssistantScreen(
                     }
                 }
             }
+            if (isGenerating) {
+                item {
+                    Card {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (streamingText.isNotBlank()) Text(streamingText)
+                            Text("Yanıt hazırlanıyor...", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -412,13 +577,9 @@ private fun AssistantScreen(
             )
             Spacer(Modifier.width(8.dp))
             if (isGenerating) {
-                Button(onClick = { LlamaBridge.abort() }) {
-                    Text("Durdur")
-                }
+                Button(onClick = { LlamaBridge.abort() }) { Text("Durdur") }
             } else {
-                Button(onClick = { send(input) }, enabled = input.isNotBlank()) {
-                    Text("Gönder")
-                }
+                Button(onClick = { send(input) }, enabled = input.isNotBlank()) { Text("Gönder") }
             }
         }
     }
@@ -625,7 +786,7 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun LicensesScreen() {
+private fun LicensesScreen(imageStore: LibraryImageStore) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Card {
@@ -640,6 +801,9 @@ private fun LicensesScreen() {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("llama.cpp (MIT) · Qwen3 1.7B (Apache-2.0)", fontWeight = FontWeight.SemiBold)
                     Text("OpenStax (CC BY-NC-SA 4.0) · Türkçe Vikipedi (CC BY-SA 4.0) · Wikimedia Commons", style = MaterialTheme.typography.bodySmall)
+                    if (imageStore.totalEntries > 0) {
+                        Text("${imageStore.totalEntries} görsel eşlemesi, ${imageStore.uniqueFiles} tekil dosya", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }

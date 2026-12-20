@@ -26,7 +26,9 @@ iOS prototipinde (`com.sopwit.BiTech`) doğrulanan tüm mimari, güvenlik ve ver
 | `KnowledgeStore.swift` | `KnowledgeStore.kt` | `assets/knowledge.db` kopyalama + salt okunur SQLite FTS5, `turkishStem`, `turkishSynonyms`, örtüşme filtresi |
 | `RAGEngine.swift` | `RAGEngine.kt` | Sohbet odaklı (`strictGroundedOnly = false`) ve katı kaynak modu |
 | `ModelStorage.swift` | `ModelStorage.kt` | `filesDir/models/active.gguf`, 2× boş alan, GGUF magic + SHA-256 doğrulama |
-| `InferenceEngine.swift` | `LlamaBridge.kt` + `src/main/cpp/llama_bridge.cpp` | `llama.cpp` NDK JNI köprüsü (varsayılan stub, `-PLLAMA_CPP_DIR` ile tam çıkarım) |
+| `InferenceEngine.swift` | `LlamaBridge.kt` + `ClaimVerifier.kt` + `src/main/cpp/llama_bridge.cpp` | Canlı `onPartial` akışı, 2. geçiş `EVET`/`HAYIR` doğrulayıcı ve sayı sözcüğü kontrolü dahil (`-PLLAMA_CPP_DIR` ile tam çıkarım) |
+| `StoryReaderView.swift` | `StoriesListScreen` + `StoryReaderScreen` (`ui/BiTechApp.kt`) | `Hikâyeler ve Okuma` rafı (RAG/FTS dışı) |
+| `LibraryImageStore` | `LibraryImageStore.kt` | Asenkron `LruCache` görsel yükleme + lisans/yazar atıfı |
 | `BiTechTests/` | `src/test/java/com/sopwit/bitech/` | JUnit birim testleri |
 
 ---

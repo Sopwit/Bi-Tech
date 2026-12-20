@@ -66,6 +66,21 @@ class KnowledgeStore(private val context: Context) {
         cachedDb = null
     }
 
+    fun stories(): List<Article> {
+        val db = openDatabase()
+        val sql = """
+            SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,
+                   COALESCE(parent.name || ' / ', '') || category.name, s.license, a.record_type, a.category_id
+            FROM articles a
+            JOIN sources s ON s.id = a.source_id
+            JOIN categories category ON category.id = a.category_id
+            LEFT JOIN categories parent ON parent.id = category.parent_id
+            WHERE a.category_id = 'stories' AND a.review_status = 'editorial'
+            ORDER BY a.id
+        """.trimIndent()
+        return queryArticles(db, sql, emptyArray(), passages = false)
+    }
+
     fun categories(): List<LibraryCategory> {
         val db = openDatabase()
         val sql = """

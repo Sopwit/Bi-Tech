@@ -13,9 +13,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = KnowledgeStore(applicationContext)
         val modelStorage = ModelStorage(applicationContext)
+        val imageStore = LibraryImageStore(applicationContext)
         setContent {
             BiTechTheme {
-                BiTechApp(store = store, modelStorage = modelStorage)
+                BiTechApp(store = store, modelStorage = modelStorage, imageStore = imageStore)
             }
         }
     }

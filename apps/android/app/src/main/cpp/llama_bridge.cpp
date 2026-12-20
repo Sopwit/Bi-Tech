@@ -34,20 +34,28 @@ Java_com_sopwit_bitech_LlamaBridge_nativeAbort(JNIEnv* /*env*/, jobject /*thiz*/
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
     JNIEnv* env,
-    jobject /*thiz*/,
+    jobject thiz,
     jstring jModelPath,
     jstring jSystemPrompt,
     jstring jUserPrompt,
-    jint maxTokens
+    jint maxTokens,
+    jboolean emitPartial
 ) {
     g_abort.store(false, std::memory_order_relaxed);
 #if !BITECH_HAS_LLAMA
+    (void)thiz;
     (void)jModelPath;
     (void)jSystemPrompt;
     (void)jUserPrompt;
     (void)maxTokens;
+    (void)emitPartial;
     return nullptr;
 #else
+    jmethodID partialMethod = nullptr;
+    if (emitPartial == JNI_TRUE) {
+        jclass cls = env->GetObjectClass(thiz);
+        partialMethod = env->GetMethodID(cls, "onNativePartial", "(Ljava/lang/String;)V");
+    }
     const char* modelPath = env->GetStringUTFChars(jModelPath, nullptr);
     const char* systemPrompt = env->GetStringUTFChars(jSystemPrompt, nullptr);
     const char* userPrompt = env->GetStringUTFChars(jUserPrompt, nullptr);
@@ -116,6 +124,13 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
         char buf[256];
         int len = llama_token_to_piece(vocab, tok, buf, sizeof(buf), 0, false);
         if (len > 0) output.append(buf, len);
+        if (partialMethod && (i % 2 == 1) && !output.empty()) {
+            jstring partial = env->NewStringUTF(output.c_str());
+            if (partial) {
+                env->CallVoidMethod(thiz, partialMethod, partial);
+                env->DeleteLocalRef(partial);
+            }
+        }
         if (llama_decode(ctx, llama_batch_get_one(&tok, 1)) != 0) break;
     }
 
