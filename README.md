@@ -9,6 +9,7 @@ Projede minimum iOS 17.0, `com.sopwit.BiTech` bundle kimliği, paylaşılan **Bi
 ```sh
 python3 tools/install_llama.py
 python3 tools/build_db.py
+python3 tools/evaluate_retrieval.py
 open BiTech.xcodeproj
 ```
 
@@ -16,9 +17,9 @@ open BiTech.xcodeproj
 
 ## Yerel kütüphane ve model
 
-Kütüphane, uygulamayla gelen `knowledge.db` içinde sekiz ana kategoriye ayrılmış 21 konu yazısı ve 8 resmî kurum bağlantısı içerir. Uygulama kaynak edinimi yapmadan cihazdaki salt okunur paketi arar. Kaynak baskıları, bölüm numaraları ve lisans bilgisi [içerik manifestinde](tools/KNOWLEDGE-SOURCES.md).
+Kütüphane, uygulamayla gelen `knowledge.db` içinde sekiz ana kategoriye ayrılmış 147 konu yazısı, 159 pasaj ve 8 resmî kurum bağlantısı (toplam 155 kayıt, 126 kaynak) içerir. Uygulama kaynak edinimi yapmadan cihazdaki salt okunur paketi arar. Kaynak baskıları, bölüm numaraları ve lisans bilgisi [içerik manifestinde](tools/KNOWLEDGE-SOURCES.md).
 
-Ayarlar'da Qwen3 0.6B Q4_K_M GGUF dosyasını seçin. Önerilen dağıtımın SHA-256 değeri önceden doldurulur. [Q4_K_M dosyası](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/blob/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf) Model paketi uygulamaya gömülmez. Asistan FTS5 ile aday pasajları bulur. Qwen3, doğrulanmış CC BY-SA 4.0 pasajlarına dayanarak kendi Türkçe cümlelerini üretir. Her iddia için kaynak kimliği ve sayılar denetlenir, ardından yerel model ayrı bir geçişte iddia desteğini değerlendirir. Yanıtta kaynak bağlantısı ve dayanak pasajı gösterilir. Kaynak yetersizse veya doğrulamadan geçmezse yalnızca arama sonuçları ve durum mesajı gösterilir. Resmî kurum dizini bağlantıları çevrimiçi açılır. [Qwen3 0.6B GGUF model kartı](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
+Ayarlar'da Qwen3 0.6B Q4_K_M GGUF dosyasını seçin. Önerilen dağıtımın SHA-256 değeri önceden doldurulur. [Q4_K_M dosyası](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/blob/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf) Model paketi uygulamaya gömülmez. Asistan FTS5 ile aday pasajları bulur. Qwen3, doğrulanmış CC BY-SA 4.0 pasajlarına dayanarak kendi Türkçe cümlelerini üretir. Her iddia için kaynak kimliği ve sayılar denetlenir, ardından yerel model ayrı bir geçişte iddia desteğini değerlendirir. Yanıtta kaynak bağlantısı ve dayanak pasajı gösterilir. Kaynak yetersizse veya doğrulamadan geçmezse yalnızca arama sonuçları ve durum mesajı gösterilir. Kritik ve belirsiz yüksek riskli sorgular modele gönderilmeden `SafetyRouter` ile yönlendirilir. Cihaz bölgesine uyan uzman onaylı acil kart varsa Asistan kartı gösterir; yoksa güvenli acil yardım yönlendirmesi verilir. Resmî kurum dizini bağlantıları çevrimiçi açılır. [Qwen3 0.6B GGUF model kartı](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
 
 MediaWiki aday edinimi ve editoryal yayın adımları [içerik manifestinde](tools/KNOWLEDGE-SOURCES.md). Cihaz doğrulaması ve sürüm kanıtları [teslim kaydında](docs/ios-release.md) takip edilir.
 
@@ -27,12 +28,13 @@ Model kopyalama adımları ve yerel imzalama durumu [iPhone 13 hazırlığında]
 ## Depo yapısı
 
 - `BiTech/` — SwiftUI iOS uygulaması
+- `BiTechTests/` — SafetyRouter, RAGEngine ve KnowledgeStore XCTest regresyonları
 - `BiTech.xcodeproj/` — paylaşılan **BiTech** şeması ve Xcode projesi
 - `apps/cli/` — C++20 çevrim dışı CLI
 - `tools/` — bilgi paketi üretimi, MediaWiki aday edinimi ve llama.cpp kurulumu
 - `docs/` — sürüm kaydı, cihaz kurulumu ve mimari kararlar
 
-`models/`, `Vendor/`, `build/` ve üretilen `BiTech/knowledge.db` dosyası Git dışında tutulur; ilgili komutlarla yeniden üretilir.
+`models/`, `Vendor/`, `build/` ve üretilen `BiTech/knowledge.db` dosyası Git dışında tutulur; ilgili komutlarla yeniden üretilir. 20 etiketli arama senaryosu `tools/evaluate_retrieval.py` ile değerlendirilir. iOS regresyonları paylaşılan **BiTech** şemasının `BiTechTests` hedefinde çalışır.
 
 ## Çevrim dışı CLI
 
