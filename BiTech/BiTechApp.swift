@@ -1324,6 +1324,7 @@ struct SettingsView: View {
     @State private var confirmRemove = false
     @State private var operation: Task<Void, Never>?
     @State private var message: String?
+    @State private var showAdvanced = false
 
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
@@ -1332,78 +1333,24 @@ struct SettingsView: View {
         return "\(version) (\(build))"
     }
 
+    private var canImport: Bool {
+        operation == nil
+            && expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).count == 64
+    }
+
     var body: some View {
-        Form {
-            Section("Kütüphane") {
-                LabeledContent("Dil", value: "Türkçe")
-                if let articleCount {
-                    LabeledContent("Toplam kayıt", value: "\(articleCount)")
-                }
-                if let categoryCount {
-                    LabeledContent("Ana kategori", value: "\(categoryCount)")
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                localAISection
+                modelSection
+                librarySection
+                privacySection
+                aboutSection
             }
-
-            Section("Yerel model") {
-                Toggle("Yerel AI", isOn: $useAI)
-                if !useAI {
-                    Text("Kapalıyken model çağrılmaz; Asistan yalnızca yerel kaynakları listeler.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                LabeledContent("Durum", value: installedBytes == nil ? "Kurulu değil" : "Kurulu")
-                if let installedBytes {
-                    LabeledContent("Dosya boyutu", value: ByteCountFormatter.string(
-                        fromByteCount: installedBytes, countStyle: .file
-                    ))
-                }
-                Button("GGUF dosyası seç") { importing = true }
-                    .disabled(operation != nil || expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).count != 64)
-
-                if let operation {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text("İşleniyor...")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("İptal", role: .cancel) { operation.cancel() }
-                    }
-                }
-
-                if installedBytes != nil {
-                    Button("Model dosyasını kaldır", role: .destructive) {
-                        confirmRemove = true
-                    }
-                    .disabled(operation != nil)
-                }
-
-                DisclosureGroup("Gelişmiş · SHA-256") {
-                    TextField("64 karakterli SHA-256", text: $expectedHash)
-                        .font(.footnote.monospaced())
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .disabled(operation != nil)
-                    Button("Varsayılanı kullan") {
-                        expectedHash = ModelStorage.recommendedSHA256
-                    }
-                    .font(.caption)
-                    .disabled(operation != nil)
-                }
-                .font(.subheadline)
-
-                if let message {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Section("Hakkında") {
-                LabeledContent("Uygulama", value: "Bi-Tech")
-                LabeledContent("Sürüm", value: appVersion)
-                LabeledContent("Çalışma modu", value: "Çevrim dışı")
-            }
+            .padding(16)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Ayarlar")
         .confirmationDialog(
             "Model dosyasını kaldırmak istiyor musunuz?",
@@ -1436,6 +1383,336 @@ struct SettingsView: View {
             case .failure(let error): message = error.localizedDescription
             }
         }
+    }
+
+    private var localAISection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Yerel AI",
+                subtitle: "Kaynaklı yanıtların cihazda üretilmesini açıp kapatın."
+            )
+
+            HStack(spacing: 12) {
+                iconBadge("sparkles", color: Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Yerel AI")
+                        .font(.body.weight(.medium))
+                    Text(useAI
+                         ? "Açık · Yanıtlar cihazda ve kaynaklara dayalı üretilir."
+                         : "Kapalı · Asistan yalnızca yerel kaynakları listeler.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: $useAI)
+                    .labelsHidden()
+                    .tint(.accentColor)
+                    .accessibilityLabel("Yerel AI")
+            }
+            .padding(14)
+            .background(cardBackground)
+        }
+    }
+
+    private var modelSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Yerel model",
+                subtitle: "GGUF model dosyası cihazda saklanır ve yalnızca SHA-256 doğrulamasından sonra etkinleştirilir."
+            )
+
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    iconBadge(
+                        installedBytes == nil ? "arrow.down.circle" : "checkmark.seal.fill",
+                        color: installedBytes == nil ? Color.secondary : Color.green
+                    )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Model durumu")
+                            .font(.body.weight(.medium))
+                        Text(installedBytes == nil ? "Kurulu değil" : "Kurulu ve doğrulandı")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    if let installedBytes {
+                        Text(ByteCountFormatter.string(fromByteCount: installedBytes, countStyle: .file))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                .padding(14)
+
+                Divider()
+                    .padding(.leading, 58)
+
+                Button {
+                    importing = true
+                } label: {
+                    HStack(spacing: 12) {
+                        iconBadge("doc.badge.plus", color: Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(installedBytes == nil ? "GGUF model dosyası seç" : "Model dosyasını değiştir")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(canImport ? Color.primary : Color.secondary)
+                            Text("Qwen3 0.6B Q4_K_M · Önerilen dosya SHA-256 ile doğrulanır.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canImport)
+
+                if let operation {
+                    Divider()
+                        .padding(.leading, 58)
+                    HStack(spacing: 12) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(width: 34, height: 34)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("İşleniyor...")
+                                .font(.body.weight(.medium))
+                            Text("Dosya kopyalanıyor ve doğrulanıyor.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button("İptal", role: .cancel) {
+                            operation.cancel()
+                        }
+                        .font(.subheadline.weight(.medium))
+                    }
+                    .padding(14)
+                }
+
+                if installedBytes != nil {
+                    Divider()
+                        .padding(.leading, 58)
+                    Button {
+                        confirmRemove = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            iconBadge("trash", color: Color.red)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Model dosyasını kaldır")
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(.red)
+                                Text("Kütüphane ve Acil Bilgi çalışmaya devam eder.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(operation != nil)
+                }
+            }
+            .background(cardBackground)
+
+            if let message {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 4)
+            }
+
+            advancedHashCard
+        }
+    }
+
+    private var advancedHashCard: some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showAdvanced.toggle()
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    iconBadge("lock.shield", color: Color.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gelişmiş doğrulama")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Text("Beklenen SHA-256 özetini görüntüleyin veya değiştirin.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(showAdvanced ? 180 : 0))
+                }
+                .padding(14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showAdvanced {
+                Divider()
+                    .padding(.leading, 58)
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("64 karakterli SHA-256", text: $expectedHash)
+                        .font(.footnote.monospaced())
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(operation != nil)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(
+                            Color(.tertiarySystemGroupedBackground),
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        )
+                    HStack {
+                        Text("\(expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).count)/64 karakter")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                        Spacer()
+                        Button("Varsayılanı kullan") {
+                            expectedHash = ModelStorage.recommendedSHA256
+                        }
+                        .font(.caption.weight(.medium))
+                        .disabled(operation != nil)
+                    }
+                }
+                .padding(14)
+            }
+        }
+        .background(cardBackground)
+    }
+
+    private var librarySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Kütüphane",
+                subtitle: "Uygulamayla gelen salt okunur çevrim dışı bilgi paketi."
+            )
+
+            VStack(spacing: 0) {
+                infoRow(icon: "character.book.closed", title: "Dil", value: "Türkçe")
+                Divider()
+                    .padding(.leading, 58)
+                infoRow(
+                    icon: "books.vertical",
+                    title: "Toplam kayıt",
+                    value: articleCount.map(String.init) ?? "—"
+                )
+                Divider()
+                    .padding(.leading, 58)
+                infoRow(
+                    icon: "square.grid.2x2",
+                    title: "Ana kategori",
+                    value: categoryCount.map(String.init) ?? "—"
+                )
+            }
+            .background(cardBackground)
+        }
+    }
+
+    private var privacySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Gizlilik",
+                subtitle: "Uygulama hesap gerektirmez ve verilerinizi dışarıya göndermez."
+            )
+
+            HStack(alignment: .top, spacing: 12) {
+                iconBadge("lock.shield.fill", color: Color.green)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Veriler cihazda kalır")
+                        .font(.body.weight(.medium))
+                    Text("Hesap, telemetri ve sorgu geçmişi yoktur. Model ve kütüphane cihazda çalışır; yalnızca seçtiğiniz kurum bağlantıları internet bağlantısıyla açılır.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background(cardBackground)
+        }
+    }
+
+    private var aboutSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Hakkında",
+                subtitle: "Çevrim dışı bilgi ve acil durum asistanı."
+            )
+
+            VStack(spacing: 0) {
+                infoRow(icon: "app.badge", title: "Uygulama", value: "Bi-Tech")
+                Divider()
+                    .padding(.leading, 58)
+                infoRow(icon: "number", title: "Sürüm", value: appVersion)
+                Divider()
+                    .padding(.leading, 58)
+                infoRow(icon: "wifi.slash", title: "Çalışma modu", value: "Çevrim dışı")
+            }
+            .background(cardBackground)
+        }
+    }
+
+    private func sectionHeader(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.headline)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func infoRow(icon: String, title: String, value: String) -> some View {
+        HStack(spacing: 12) {
+            iconBadge(icon, color: Color.accentColor)
+            Text(title)
+                .font(.body)
+            Spacer(minLength: 12)
+            Text(value)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private func iconBadge(_ name: String, color: Color) -> some View {
+        ZStack {
+            Circle()
+                .fill(color.opacity(0.12))
+                .frame(width: 34, height: 34)
+            Image(systemName: name)
+                .font(.subheadline)
+                .foregroundStyle(color)
+        }
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .fill(Color(.secondarySystemGroupedBackground))
     }
 
     private func install(_ url: URL) {
