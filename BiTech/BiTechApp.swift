@@ -4,6 +4,7 @@ import UIKit
 
 @main
 struct BiTechApp: App {
+    @StateObject private var assistantSession = AssistantSession()
     @AppStorage("localAIEnabled") private var localAIEnabled = true
 
     var body: some Scene {
@@ -14,7 +15,9 @@ struct BiTechApp: App {
                 }
                 .tabItem { Label("Ana Sayfa", systemImage: "house") }
 
-                NavigationStack { AssistantView(useAI: localAIEnabled) }
+                NavigationStack {
+                    AssistantView(useAI: localAIEnabled, session: assistantSession)
+                }
                     .tabItem { Label("Asistan", systemImage: "bubble.left") }
 
                 NavigationStack { EmergencyView() }
@@ -209,9 +212,28 @@ private struct EmergencyView: View {
         }
     }
 
+    private static func regionalEmergencyNumber(for regionCode: String?) -> String? {
+        guard let code = regionCode?.uppercased() else { return nil }
+        let number112: Set<String> = [
+            "TR", "DE", "FR", "IT", "ES", "NL", "BE", "AT", "CH", "PL", "PT", "GR",
+            "SE", "NO", "FI", "DK", "IE", "CZ", "HU", "RO", "BG", "HR", "SK", "SI",
+            "EE", "LV", "LT", "CY", "MT", "LU", "IS", "IN"
+        ]
+        if number112.contains(code) { return "112" }
+        switch code {
+        case "US", "CA", "MX": return "911"
+        case "GB": return "999"
+        case "AU": return "000"
+        case "NZ": return "111"
+        case "JP": return "119"
+        default: return nil
+        }
+    }
+
     @ViewBuilder
     private var emergencyCallCard: some View {
-        if let emergencyURL = URL(string: "tel:112") {
+        let number = Self.regionalEmergencyNumber(for: Locale.current.region?.identifier)
+        if let number, let emergencyURL = URL(string: "tel:\(number)") {
             Link(destination: emergencyURL) {
                 HStack(spacing: 14) {
                     ZStack {
@@ -223,7 +245,7 @@ private struct EmergencyView: View {
                             .foregroundStyle(.white)
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("112 Acil Çağrı")
+                        Text("\(number) Acil Çağrı")
                             .font(.title3.bold())
                         Text("Hayati tehlike varsa doğrudan ara")
                             .font(.caption)
@@ -245,16 +267,44 @@ private struct EmergencyView: View {
                 )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("112 Acil Çağrı Merkezi'ni ara")
+            .accessibilityLabel("\(number) Acil Çağrı Merkezi'ni ara")
+        } else {
+            HStack(spacing: 12) {
+                Image(systemName: "phone.fill")
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Yerel Acil Yardım")
+                        .font(.title3.bold())
+                    Text("Hayati tehlike varsa bölgenizdeki acil yardım hizmetine ulaşın")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.88))
+                }
+                Spacer(minLength: 8)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .background(
+                LinearGradient(
+                    colors: [Color.red, Color(red: 0.68, green: 0.07, blue: 0.07)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
         }
     }
 
     private var guidanceNote: some View {
-        HStack(alignment: .top, spacing: 8) {
+        let number = Self.regionalEmergencyNumber(for: Locale.current.region?.identifier)
+        return HStack(alignment: .top, spacing: 8) {
             Image(systemName: "info.circle")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("Hayati tehlike varsa beklemeden 112'yi arayın. Rehberler ve kurum dizini çevrim dışı görüntülenir; kurum sayfalarına gitmek için internet bağlantısı gerekir.")
+            Text(
+                number.map { "Hayati tehlike varsa beklemeden \($0) numarasını arayın. Rehberler ve kurum dizini çevrim dışı görüntülenir; kurum sayfalarına gitmek için internet bağlantısı gerekir." }
+                ?? "Hayati tehlike varsa bölgenizdeki acil yardım hizmetine ulaşın. Rehberler ve kurum dizini çevrim dışı görüntülenir; kurum sayfalarına gitmek için internet bağlantısı gerekir."
+            )
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -723,6 +773,12 @@ private enum LibraryImageStore {
         let license: String
     }
 
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 120
+        return cache
+    }()
+
     private static let entries: [String: Entry] = {
         guard let url = Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "LibraryImages"),
               let data = try? Data(contentsOf: url),
@@ -737,12 +793,18 @@ private enum LibraryImageStore {
     }
 
     static func image(for title: String) -> UIImage? {
+        let key = title as NSString
+        if let cached = cache.object(forKey: key) {
+            return cached
+        }
         guard let entry = entries[title],
               let url = Bundle.main.url(forResource: entry.file, withExtension: nil, subdirectory: "LibraryImages"),
-              let data = try? Data(contentsOf: url) else {
+              let data = try? Data(contentsOf: url),
+              let image = UIImage(data: data) else {
             return nil
         }
-        return UIImage(data: data)
+        cache.setObject(image, forKey: key)
+        return image
     }
 }
 
@@ -829,7 +891,7 @@ private struct ArticleDetailView: View {
     }
 }
 
-private struct ChatMessage: Identifiable {
+struct ChatMessage: Identifiable {
     enum Role {
         case user, assistant
     }
@@ -929,14 +991,69 @@ private struct FormattedAssistantText: View {
     }
 }
 
+@MainActor
+final class AssistantSession: ObservableObject {
+    @Published var messages: [ChatMessage] = []
+    @Published var streamingText = ""
+    @Published var isGenerating = false
+    private var request: Task<Void, Never>?
+
+    func cancel() {
+        request?.cancel()
+        request = nil
+        isGenerating = false
+        streamingText = ""
+    }
+
+    func reset() {
+        cancel()
+        messages.removeAll()
+    }
+
+    func send(_ raw: String, useAI: Bool, categoryID: String?) {
+        let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isGenerating, !term.isEmpty else { return }
+        streamingText = ""
+        isGenerating = true
+        messages.append(ChatMessage(role: .user, text: term))
+        request = Task { @MainActor [weak self] in
+            defer {
+                if let self, !Task.isCancelled {
+                    self.request = nil
+                    self.isGenerating = false
+                    self.streamingText = ""
+                }
+            }
+            do {
+                let result = try await RAGEngine.answer(
+                    term,
+                    useAI: useAI,
+                    categoryID: categoryID,
+                    onPartial: { [weak self] partial in
+                        Task { @MainActor [weak self] in
+                            if let self, self.isGenerating {
+                                self.streamingText = partial
+                            }
+                        }
+                    }
+                )
+                try Task.checkCancellation()
+                self?.messages.append(ChatMessage(role: .assistant, text: result.message, answer: result))
+            } catch {
+                // Cancelled requests leave the session ready for the next message.
+            }
+        }
+    }
+}
+
 struct AssistantView: View {
     let useAI: Bool
+    @ObservedObject var session: AssistantSession
 
     @State private var query = ""
     @State private var categories: [LibraryCategory] = []
     @State private var categoryID: String?
-    @State private var messages: [ChatMessage] = []
-    @State private var request: Task<Void, Never>?
+    @State private var suggestions: [String] = []
     @FocusState private var composerFocused: Bool
 
     private var selectedCategoryName: String? {
@@ -948,14 +1065,14 @@ struct AssistantView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    if messages.isEmpty && request == nil {
+                    if session.messages.isEmpty && !session.isGenerating {
                         emptyState
                     } else {
-                        ForEach(messages) { message in
+                        ForEach(session.messages) { message in
                             messageBubble(message)
                                 .id(message.id)
                         }
-                        if request != nil {
+                        if session.isGenerating {
                             typingBubble
                                 .id("typing-indicator")
                         }
@@ -965,11 +1082,16 @@ struct AssistantView: View {
                 .padding(.vertical, 12)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: messages.count) {
+            .onChange(of: session.messages.count) {
                 scrollToBottom(proxy)
             }
-            .onChange(of: request != nil) {
+            .onChange(of: session.isGenerating) {
                 scrollToBottom(proxy)
+            }
+            .onChange(of: session.streamingText) {
+                if session.isGenerating && !session.streamingText.isEmpty {
+                    proxy.scrollTo("typing-indicator", anchor: .bottom)
+                }
             }
         }
         .background(Color(.systemBackground))
@@ -981,44 +1103,53 @@ struct AssistantView: View {
                     CategoryFilterMenu(categories: categories, categoryID: $categoryID)
                 }
                 Button {
-                    cancelSearch()
-                    messages.removeAll()
+                    session.reset()
                     query = ""
+                    refreshSuggestions()
                 } label: {
                     Image(systemName: "square.and.pencil")
                 }
-                .disabled(messages.isEmpty && request == nil)
+                .disabled(session.messages.isEmpty && !session.isGenerating)
                 .accessibilityLabel("Yeni sohbet")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             composerBar
         }
-        .task {
-            if let available = try? await KnowledgeStore.shared.categories(), !Task.isCancelled {
+        .task(id: categoryID) {
+            if categories.isEmpty,
+               let available = try? await KnowledgeStore.shared.categories(),
+               !Task.isCancelled {
                 categories = available
                 if let categoryID, !available.contains(where: { $0.id == categoryID }) {
                     self.categoryID = nil
                 }
             }
+            await loadSuggestions()
         }
-        .onDisappear(perform: cancelSearch)
         .onChange(of: useAI) {
-            cancelSearch()
+            session.cancel()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-            cancelSearch()
+            session.cancel()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-            cancelSearch()
+            session.cancel()
         }
     }
 
-    private let suggestions = [
-        "Pusula nedir?",
-        "Deprem",
-        "Su döngüsü"
-    ]
+    private func refreshSuggestions() {
+        Task { @MainActor in
+            await loadSuggestions()
+        }
+    }
+
+    private func loadSuggestions() async {
+        if let dynamic = try? await KnowledgeStore.shared.suggestedPrompts(categoryID: categoryID, limit: 3),
+           !Task.isCancelled {
+            suggestions = dynamic
+        }
+    }
 
     private var emptyState: some View {
         VStack(spacing: 14) {
@@ -1035,25 +1166,37 @@ struct AssistantView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            VStack(spacing: 8) {
-                ForEach(suggestions, id: \.self) { suggestion in
+            if !suggestions.isEmpty {
+                VStack(spacing: 8) {
+                    ForEach(suggestions, id: \.self) { suggestion in
+                        Button {
+                            send(suggestion)
+                        } label: {
+                            Text(suggestion)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(
+                                    Color(.secondarySystemBackground),
+                                    in: Capsule()
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Button {
-                        send(suggestion)
+                        refreshSuggestions()
                     } label: {
-                        Text(suggestion)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(
-                                Color(.secondarySystemBackground),
-                                in: Capsule()
-                            )
+                        Label("Farklı öneriler", systemImage: "arrow.clockwise")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .padding(.top, 2)
                 }
+                .padding(.top, 4)
             }
-            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 80)
@@ -1190,9 +1333,15 @@ struct AssistantView: View {
             Text("\(source.source) · \(source.revision)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-            if let url = source.sourceURL {
-                Link("Kaynağı aç", destination: url)
-                    .font(.caption2)
+            HStack(spacing: 12) {
+                NavigationLink("Tüm kaynağı gör") {
+                    ArticleDetailView(article: source)
+                }
+                .font(.caption2)
+                if let url = source.sourceURL {
+                    Link("Kaynağı aç", destination: url)
+                        .font(.caption2)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1201,17 +1350,30 @@ struct AssistantView: View {
 
     private var typingBubble: some View {
         HStack {
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text(useAI ? "Yanıt hazırlanıyor" : "Aranıyor")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                if session.streamingText.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(useAI ? "Yanıt hazırlanıyor" : "Aranıyor")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    FormattedAssistantText(raw: session.streamingText)
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.mini)
+                        Text("Yazıyor...")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Spacer()
+            Spacer(minLength: 40)
         }
     }
 
@@ -1244,9 +1406,9 @@ struct AssistantView: View {
                         send(query)
                     }
 
-                if request != nil {
+                if session.isGenerating {
                     Button {
-                        cancelSearch()
+                        session.cancel()
                     } label: {
                         Image(systemName: "stop.circle.fill")
                             .font(.system(size: 32))
@@ -1276,41 +1438,23 @@ struct AssistantView: View {
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        if request != nil {
+        if session.isGenerating {
             withAnimation(.easeOut(duration: 0.2)) {
                 proxy.scrollTo("typing-indicator", anchor: .bottom)
             }
-        } else if let last = messages.last {
+        } else if let last = session.messages.last {
             withAnimation(.easeOut(duration: 0.2)) {
                 proxy.scrollTo(last.id, anchor: .bottom)
             }
         }
     }
 
-    private func cancelSearch() {
-        request?.cancel()
-        request = nil
-    }
-
     private func send(_ raw: String) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard request == nil, !term.isEmpty else { return }
+        guard !session.isGenerating, !term.isEmpty else { return }
         query = ""
         composerFocused = false
-        messages.append(ChatMessage(role: .user, text: term))
-        let scope = categoryID
-        request = Task { @MainActor in
-            defer {
-                if !Task.isCancelled { request = nil }
-            }
-            do {
-                let result = try await RAGEngine.answer(term, useAI: useAI, categoryID: scope)
-                try Task.checkCancellation()
-                messages.append(ChatMessage(role: .assistant, text: result.message, answer: result))
-            } catch {
-                // Cancelled requests leave the chat ready for the next message.
-            }
-        }
+        session.send(term, useAI: useAI, categoryID: categoryID)
     }
 }
 
@@ -1319,6 +1463,7 @@ struct SettingsView: View {
     @State private var installedBytes: Int64?
     @State private var articleCount: Int?
     @State private var categoryCount: Int?
+    @State private var dbMetadata: [String: String] = [:]
     @State private var expectedHash = ModelStorage.recommendedSHA256
     @State private var importing = false
     @State private var confirmRemove = false
@@ -1367,6 +1512,9 @@ struct SettingsView: View {
                 let roots = categories.filter { $0.parentID == nil }
                 categoryCount = roots.count
                 articleCount = roots.reduce(0) { $0 + $1.articleCount }
+            }
+            if let meta = try? await KnowledgeStore.shared.databaseMetadata(), !Task.isCancelled {
+                dbMetadata = meta
             }
             do {
                 installedBytes = try await ModelStorage.shared.installedBytes()
@@ -1431,7 +1579,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Model durumu")
                             .font(.body.weight(.medium))
-                        Text(installedBytes == nil ? "Kurulu değil" : "Kurulu ve doğrulandı")
+                        Text(installedBytes == nil ? "Kurulu değil" : "Kurulu")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -1457,7 +1605,7 @@ struct SettingsView: View {
                             Text(installedBytes == nil ? "GGUF model dosyası seç" : "Model dosyasını değiştir")
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(canImport ? Color.primary : Color.secondary)
-                            Text("Qwen3 0.6B Q4_K_M · Önerilen dosya SHA-256 ile doğrulanır.")
+                            Text("Qwen3 1.7B Q4_K_M · Önerilen dosya SHA-256 ile doğrulanır.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1624,6 +1772,16 @@ struct SettingsView: View {
                     title: "Ana kategori",
                     value: categoryCount.map(String.init) ?? "—"
                 )
+                if let contentVersion = dbMetadata["content_version"] {
+                    Divider()
+                        .padding(.leading, 58)
+                    infoRow(icon: "calendar", title: "İçerik sürümü", value: contentVersion)
+                }
+                if let schemaVersion = dbMetadata["schema_version"] {
+                    Divider()
+                        .padding(.leading, 58)
+                    infoRow(icon: "cylinder.split.1x2", title: "Şema", value: "v\(schemaVersion)")
+                }
             }
             .background(cardBackground)
         }
