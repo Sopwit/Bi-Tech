@@ -11,6 +11,29 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
 
+enum class ModelPreset(
+    val title: String,
+    val subtitle: String,
+    val downloadUrl: String,
+    val bytes: Long,
+    val sha256: String,
+) {
+    QWEN3_1_7B(
+        title = "Qwen3 1.7B Q4_K_M",
+        subtitle = "Önerilen · Daha detaylı Türkçe (~1,03 GB)",
+        downloadUrl = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+        bytes = 1_107_409_472L,
+        sha256 = "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+    ),
+    QWEN3_0_6B(
+        title = "Qwen3 0.6B Q4_K_M",
+        subtitle = "Hafif ve hızlı · Düşük depolama (~462 MB)",
+        downloadUrl = "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf",
+        bytes = 484_220_320L,
+        sha256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14",
+    ),
+}
+
 data class InstalledModel(
     val bytes: Long,
     val sha256: String,
@@ -31,16 +54,19 @@ class ModelStorage(private val context: Context) {
         if (activeModelFile.exists()) activeModelFile.delete()
     }
 
-    fun downloadRecommended(onProgress: (Float) -> Unit): InstalledModel {
+    fun downloadRecommended(onProgress: (Float) -> Unit): InstalledModel =
+        download(ModelPreset.QWEN3_1_7B, onProgress)
+
+    fun download(preset: ModelPreset, onProgress: (Float) -> Unit): InstalledModel {
         if (!modelsDir.exists()) modelsDir.mkdirs()
         val stat = StatFs(modelsDir.absolutePath)
-        check(stat.availableBytes >= RECOMMENDED_BYTES * 2) {
+        check(stat.availableBytes >= preset.bytes * 2) {
             "Modeli indirmek için yeterli boş alan yok (en az 2× dosya boyutu gerekir)."
         }
 
         val staged = File(modelsDir, "${UUID.randomUUID()}.tmp")
         try {
-            val connection = (URL(RECOMMENDED_URL).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(preset.downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
@@ -50,7 +76,7 @@ class ModelStorage(private val context: Context) {
                 "İndirme başarısız oldu (HTTP ${connection.responseCode})."
             }
 
-            val totalExpected = connection.contentLengthLong.takeIf { it > 0 } ?: RECOMMENDED_BYTES
+            val totalExpected = connection.contentLengthLong.takeIf { it > 0 } ?: preset.bytes
             val md = MessageDigest.getInstance("SHA-256")
             var written = 0L
 
@@ -76,7 +102,7 @@ class ModelStorage(private val context: Context) {
                 }
             }
             val digest = md.digest().joinToString("") { "%02x".format(it) }
-            check(digest == RECOMMENDED_SHA256) {
+            check(digest == preset.sha256) {
                 "İndirilen dosya, beklenen SHA-256 değeriyle eşleşmiyor."
             }
             if (activeModelFile.exists()) activeModelFile.delete()

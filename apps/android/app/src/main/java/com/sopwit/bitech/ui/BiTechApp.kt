@@ -646,6 +646,7 @@ private fun SettingsScreen(
 ) {
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var selectedPreset by remember { mutableStateOf(ModelPreset.QWEN3_1_7B) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
     var installedBytes by remember { mutableStateOf(modelStorage.installedBytes()) }
     val scope = rememberCoroutineScope()
@@ -655,7 +656,7 @@ private fun SettingsScreen(
             statusMessage = "Model kopyalanıyor ve doğrulanıyor..."
             scope.launch {
                 statusMessage = withContext(Dispatchers.IO) {
-                    runCatching { modelStorage.install(uri, ModelStorage.RECOMMENDED_SHA256) }
+                    runCatching { modelStorage.install(uri, selectedPreset.sha256) }
                         .fold(
                             onSuccess = {
                                 installedBytes = it.bytes
@@ -704,20 +705,30 @@ private fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModelPreset.entries.forEach { preset ->
+                            FilterChip(
+                                selected = selectedPreset == preset,
+                                onClick = { if (!busy) selectedPreset = preset },
+                                label = { Text(preset.title.removeSuffix(" Q4_K_M")) },
+                            )
+                        }
+                    }
+                    Text(selectedPreset.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             enabled = !busy,
                             onClick = {
                                 busy = true
                                 downloadProgress = 0f
-                                statusMessage = "Model indiriliyor (Wi-Fi önerilir)..."
+                                statusMessage = "${selectedPreset.title} indiriliyor (Wi-Fi önerilir)..."
                                 scope.launch {
                                     statusMessage = withContext(Dispatchers.IO) {
                                         runCatching {
-                                            modelStorage.downloadRecommended { p -> downloadProgress = p }
+                                            modelStorage.download(selectedPreset) { p -> downloadProgress = p }
                                         }.fold(
                                             onSuccess = {
                                                 installedBytes = it.bytes
-                                                "Model indirildi ve doğrulandı (${it.sha256.take(12)}…)."
+                                                "${selectedPreset.title} indirildi ve doğrulandı (${it.sha256.take(12)}…)."
                                             },
                                             onFailure = { it.message ?: "İndirme hatası" },
                                         )

@@ -1666,7 +1666,8 @@ struct SettingsView: View {
     @State private var articleCount: Int?
     @State private var categoryCount: Int?
     @State private var dbMetadata: [String: String] = [:]
-    @State private var expectedHash = ModelStorage.recommendedSHA256
+    @State private var selectedPreset: ModelPreset = .qwen3_1_7B
+    @State private var expectedHash = ModelPreset.qwen3_1_7B.sha256
     @State private var importing = false
     @State private var confirmRemove = false
     @State private var operation: Task<Void, Never>?
@@ -1818,6 +1819,29 @@ struct SettingsView: View {
                 Divider()
                     .padding(.leading, 58)
 
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Model seçimi")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Picker("Model seçimi", selection: $selectedPreset) {
+                        ForEach(ModelPreset.allCases) { preset in
+                            Text(preset.title).tag(preset)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(operation != nil)
+                    .onChange(of: selectedPreset) {
+                        expectedHash = selectedPreset.sha256
+                    }
+                    Text(selectedPreset.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+
+                Divider()
+                    .padding(.leading, 58)
+
                 Button {
                     downloadModel()
                 } label: {
@@ -1827,7 +1851,7 @@ struct SettingsView: View {
                             Text("Modeli indir (Wi-Fi)")
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(operation == nil ? Color.primary : Color.secondary)
-                            Text("Qwen3 1.7B Q4_K_M (~1,1 GB) · Hugging Face, SHA-256 doğrulamalı.")
+                            Text("\(selectedPreset.title) · SHA-256 doğrulamalı.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -2159,6 +2183,7 @@ struct SettingsView: View {
     }
 
     private func downloadModel() {
+        let preset = selectedPreset
         message = nil
         downloadProgress = 0
         operation = Task { @MainActor in
@@ -2167,14 +2192,14 @@ struct SettingsView: View {
                 downloadProgress = nil
             }
             do {
-                let result = try await ModelStorage.shared.downloadRecommended { progress in
+                let result = try await ModelStorage.shared.download(preset: preset) { progress in
                     Task { @MainActor in
                         downloadProgress = progress
                     }
                 }
                 installedBytes = result.bytes
-                expectedHash = ModelStorage.recommendedSHA256
-                message = "Model indirildi, doğrulandı ve etkinleştirildi."
+                expectedHash = preset.sha256
+                message = "\(preset.title) indirildi, doğrulandı ve etkinleştirildi."
             } catch is CancellationError {
                 message = "İndirme iptal edildi."
             } catch let urlError as URLError where urlError.code == .cancelled {

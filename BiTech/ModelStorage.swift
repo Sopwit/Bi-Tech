@@ -6,15 +6,57 @@ struct InstalledModel: Sendable {
     let sha256: String
 }
 
+enum ModelPreset: String, CaseIterable, Identifiable, Sendable {
+    case qwen3_1_7B
+    case qwen3_0_6B
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .qwen3_1_7B: "Qwen3 1.7B Q4_K_M"
+        case .qwen3_0_6B: "Qwen3 0.6B Q4_K_M"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .qwen3_1_7B: "Önerilen · Daha detaylı Türkçe (~1,03 GB)"
+        case .qwen3_0_6B: "Hafif ve hızlı · Düşük depolama (~462 MB)"
+        }
+    }
+
+    var downloadURL: URL {
+        switch self {
+        case .qwen3_1_7B:
+            URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf")!
+        case .qwen3_0_6B:
+            URL(string: "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf")!
+        }
+    }
+
+    var bytes: Int64 {
+        switch self {
+        case .qwen3_1_7B: 1_107_409_472
+        case .qwen3_0_6B: 484_220_320
+        }
+    }
+
+    var sha256: String {
+        switch self {
+        case .qwen3_1_7B: "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+        case .qwen3_0_6B: "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
+        }
+    }
+}
+
 actor ModelStorage {
     static let shared = ModelStorage()
-    static let recommendedURL = URL(
-        string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf"
-    )!
-    static let recommendedSHA256 = "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
-    static let recommendedBytes = 1_107_409_472
-    static let legacy06BSHA256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
-    private static let legacy06BBytes = 484_220_320
+    static let recommendedURL = ModelPreset.qwen3_1_7B.downloadURL
+    static let recommendedSHA256 = ModelPreset.qwen3_1_7B.sha256
+    static let recommendedBytes = Int(ModelPreset.qwen3_1_7B.bytes)
+    static let legacy06BSHA256 = ModelPreset.qwen3_0_6B.sha256
+    private static let legacy06BBytes = Int(ModelPreset.qwen3_0_6B.bytes)
 
     static let stateChangedNotification = Notification.Name("BiTechModelStorageStateChanged")
 
@@ -112,6 +154,10 @@ actor ModelStorage {
     }
 
     func downloadRecommended(onProgress: @escaping @Sendable (Double) -> Void) async throws -> InstalledModel {
+        try await download(preset: .qwen3_1_7B, onProgress: onProgress)
+    }
+
+    func download(preset: ModelPreset, onProgress: @escaping @Sendable (Double) -> Void) async throws -> InstalledModel {
         NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": true])
         defer {
             NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["busy": false])
@@ -120,16 +166,18 @@ actor ModelStorage {
         let directory = try directory()
         let capacity = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         if let available = capacity.volumeAvailableCapacityForImportantUsage,
-           available < Int64(Self.recommendedBytes) * 2 {
+           available < preset.bytes * 2 {
             throw ImportError.insufficientSpace
         }
 
         final class DownloadBridge: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+            let expectedBytes: Int64
             let onProgress: @Sendable (Double) -> Void
             var continuation: CheckedContinuation<URL, Error>?
             var completed = false
 
-            init(onProgress: @escaping @Sendable (Double) -> Void) {
+            init(expectedBytes: Int64, onProgress: @escaping @Sendable (Double) -> Void) {
+                self.expectedBytes = expectedBytes
                 self.onProgress = onProgress
             }
 
@@ -140,9 +188,7 @@ actor ModelStorage {
                 totalBytesWritten: Int64,
                 totalBytesExpectedToWrite: Int64
             ) {
-                let total = totalBytesExpectedToWrite > 0
-                    ? totalBytesExpectedToWrite
-                    : Int64(ModelStorage.recommendedBytes)
+                let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedBytes
                 let progress = min(1.0, max(0.0, Double(totalBytesWritten) / Double(total)))
                 onProgress(progress)
             }
@@ -176,10 +222,10 @@ actor ModelStorage {
             }
         }
 
-        let bridge = DownloadBridge(onProgress: onProgress)
+        let bridge = DownloadBridge(expectedBytes: preset.bytes, onProgress: onProgress)
         let session = URLSession(configuration: .default, delegate: bridge, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        let task = session.downloadTask(with: Self.recommendedURL)
+        let task = session.downloadTask(with: preset.downloadURL)
         let tempURL = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
                 bridge.continuation = continuation
@@ -189,7 +235,7 @@ actor ModelStorage {
             task.cancel()
         }
         defer { try? FileManager.default.removeItem(at: tempURL) }
-        return try install(tempURL, expectedHash: Self.recommendedSHA256)
+        return try install(tempURL, expectedHash: preset.sha256)
     }
 
     func remove() throws {
