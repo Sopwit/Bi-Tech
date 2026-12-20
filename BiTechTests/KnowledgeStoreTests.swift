@@ -18,8 +18,8 @@ final class KnowledgeStoreTests: XCTestCase {
             "SELECT count(*) FROM articles WHERE record_type = 'directory'", on: url
         ), 8)
         XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 597)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 686)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 680)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 687)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 681)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid JOIN articles a ON a.id = c.article_id WHERE a.category_id = 'stories'",
             on: url
@@ -54,7 +54,7 @@ final class KnowledgeStoreTests: XCTestCase {
                 XCTAssertFalse(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 count += 1
             }
-            XCTAssertEqual(count, 686)
+            XCTAssertEqual(count, 687)
         }
     }
 
@@ -103,6 +103,20 @@ final class KnowledgeStoreTests: XCTestCase {
         XCTAssertTrue(ragMatches.allSatisfy {
             !$0.isSourceDirectory && $0.license != "Kaynak metni pakete alınmadı"
         })
+    }
+
+    func testReadingShelfFindsStoriesWithoutAddingThemToRAG() async throws {
+        let store = KnowledgeStore.shared
+        let entries = try await store.search("", categoryID: Article.readingCategoryID)
+        XCTAssertFalse(entries.isEmpty)
+        XCTAssertTrue(entries.allSatisfy(\.isReadingEntry))
+        let matches = entries.matchingReadingTitles("  karanlıkta  ")
+        XCTAssertEqual(matches.map(\.readingTitle), ["Karanlıkta bir fener"])
+        XCTAssertTrue(matches.first?.text.contains("\"Şimdi ne yapacağız?\"") ?? false)
+        XCTAssertTrue(entries.matchingReadingTitles("eşleşmeyen başlık").isEmpty)
+
+        let passages = try await store.searchPassages("Karanlıkta bir fener", categoryID: Article.readingCategoryID)
+        XCTAssertTrue(passages.isEmpty)
     }
 
     func testAllLabeledRetrievalCasesPassThroughStore() async throws {
