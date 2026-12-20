@@ -10,6 +10,7 @@ private enum MainTab: Hashable {
 struct BiTechApp: App {
     @StateObject private var assistantSession = AssistantSession()
     @AppStorage("localAIEnabled") private var localAIEnabled = true
+    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
     @State private var selectedTab: MainTab = .home
 
     var body: some Scene {
@@ -24,6 +25,7 @@ struct BiTechApp: App {
                 NavigationStack {
                     AssistantView(
                         useAI: $localAIEnabled,
+                        strictGroundedOnly: strictGroundedOnly,
                         session: assistantSession
                     )
                 }
@@ -993,6 +995,7 @@ private struct FormattedAssistantText: View {
 @MainActor
 final class AssistantSession: ObservableObject {
     @Published var messages: [ChatMessage] = []
+    @Published var streamingText = ""
     @Published var isGenerating = false
     private var request: Task<Void, Never>?
     private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
@@ -1017,6 +1020,7 @@ final class AssistantSession: ObservableObject {
         request?.cancel()
         request = nil
         isGenerating = false
+        streamingText = ""
         endBackgroundWork()
     }
 
@@ -1025,7 +1029,7 @@ final class AssistantSession: ObservableObject {
         messages.removeAll()
     }
 
-    func send(_ raw: String, useAI: Bool, categoryID: String?) {
+    func send(_ raw: String, useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = false) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isGenerating, !term.isEmpty else { return }
         let recentTurns = messages
@@ -1034,12 +1038,14 @@ final class AssistantSession: ObservableObject {
                 if msg.role == .user {
                     return "Kullanıcı: \(String(msg.text.prefix(120)))"
                 }
-                let snippet = msg.answer?.claims.first?.text
+                let snippet = msg.answer?.generatedText
+                    ?? msg.answer?.claims.first?.text
                     ?? msg.text
                 return "Asistan: \(String(snippet.prefix(120)))"
             }
             .joined(separator: "\n")
         let history = recentTurns.isEmpty ? nil : recentTurns
+        streamingText = ""
         isGenerating = true
         beginBackgroundWork()
         messages.append(ChatMessage(role: .user, text: term))
@@ -1048,6 +1054,7 @@ final class AssistantSession: ObservableObject {
                 if let self, !Task.isCancelled {
                     self.request = nil
                     self.isGenerating = false
+                    self.streamingText = ""
                     self.endBackgroundWork()
                 }
             }
@@ -1056,7 +1063,15 @@ final class AssistantSession: ObservableObject {
                     term,
                     useAI: useAI,
                     categoryID: categoryID,
-                    history: history
+                    history: history,
+                    strictGroundedOnly: strictGroundedOnly,
+                    onPartial: { [weak self] partial in
+                        Task { @MainActor [weak self] in
+                            if let self, self.isGenerating {
+                                self.streamingText = partial
+                            }
+                        }
+                    }
                 )
                 try Task.checkCancellation()
                 self?.messages.append(ChatMessage(role: .assistant, text: result.message, answer: result))
@@ -1069,6 +1084,7 @@ final class AssistantSession: ObservableObject {
 
 struct AssistantView: View {
     @Binding var useAI: Bool
+    var strictGroundedOnly: Bool = false
     @ObservedObject var session: AssistantSession
 
     @State private var query = ""
@@ -1253,6 +1269,25 @@ struct AssistantView: View {
     @ViewBuilder
     private func assistantContent(_ answer: Answer) -> some View {
         switch answer.kind {
+        case .generalAI:
+            if let generated = answer.generatedText {
+                FormattedAssistantText(raw: generated)
+            }
+            Text(answer.message)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            if !answer.sources.isEmpty {
+                DisclosureGroup("İlgili kaynaklar (\(answer.sources.count))") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(answer.sources) { source in
+                            sourceMeta(source: source, excerpt: nil)
+                        }
+                    }
+                    .padding(.top, 6)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
         case .groundedSummary:
             ForEach(answer.claims) { claim in
                 FormattedAssistantText(raw: claim.text)
@@ -1361,12 +1396,17 @@ struct AssistantView: View {
 
     private var typingBubble: some View {
         HStack {
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text(useAI ? "Yanıt hazırlanıyor" : "Aranıyor")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                if !session.streamingText.isEmpty {
+                    FormattedAssistantText(raw: session.streamingText)
+                }
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(useAI ? "Yanıt hazırlanıyor" : "Aranıyor")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -1473,7 +1513,7 @@ struct AssistantView: View {
         guard !modelBusy, !session.isGenerating, !term.isEmpty else { return }
         query = ""
         composerFocused = false
-        session.send(term, useAI: useAI, categoryID: categoryID)
+        session.send(term, useAI: useAI, categoryID: categoryID, strictGroundedOnly: strictGroundedOnly)
     }
 }
 
@@ -1501,6 +1541,7 @@ private struct FullSourceView: View {
 
 struct SettingsView: View {
     @Binding var useAI: Bool
+    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
     @State private var installedBytes: Int64?
     @State private var modelStatusLoading = true
     @State private var articleCount: Int?
@@ -1592,7 +1633,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Yerel AI").font(.body.weight(.semibold))
                         Text(useAI
-                             ? "Model kuruluysa kaynaklı özet üretebilir."
+                             ? "Model kuruluysa yerel olarak yanıt üretir."
                              : "Asistan doğrudan yerel kaynakları gösterir.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -1602,6 +1643,25 @@ struct SettingsView: View {
             .padding(14)
             .tint(FieldStyle.accent)
             .fieldPanel()
+
+            if useAI {
+                Toggle(isOn: $strictGroundedOnly) {
+                    HStack(spacing: 12) {
+                        FieldGlyph(name: "checkmark.shield")
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Katı kaynak modu").font(.body.weight(.semibold))
+                            Text(strictGroundedOnly
+                                 ? "Yalnızca ikinci doğrulamadan geçen kısa özetler gösterilir."
+                                 : "Model sohbet bağlamıyla ve kaynak olmasa da yardımcı olur.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(14)
+                .tint(FieldStyle.accent)
+                .fieldPanel()
+            }
         }
     }
 
