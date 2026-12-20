@@ -38,30 +38,19 @@ struct BiTechApp: App {
 }
 
 private struct HomeView: View {
-    private enum OfflineStatus {
-        case checking, ready, empty, unavailable
-    }
-
     @Binding var useAI: Bool
     @Environment(\.scenePhase) private var scenePhase
-    @State private var offlineStatus = OfflineStatus.checking
     @State private var rootCategories: [LibraryCategory] = []
-    @State private var modelBytes: Int64?
+    @State private var loading = true
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
     ]
 
-    private var totalArticles: Int {
-        rootCategories.reduce(0) { $0 + $1.articleCount }
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                statusCard
-
                 NavigationLink {
                     LibraryView(startWithSearch: true)
                 } label: {
@@ -86,7 +75,7 @@ private struct HomeView: View {
                     Text("Kategoriler")
                         .font(.headline)
 
-                    if rootCategories.isEmpty && offlineStatus == .checking {
+                    if loading && rootCategories.isEmpty {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: 120)
                     } else {
@@ -119,82 +108,13 @@ private struct HomeView: View {
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            offlineStatus = .checking
-            do {
-                let categories = try await KnowledgeStore.shared.categories()
-                try Task.checkCancellation()
+            if rootCategories.isEmpty {
+                loading = true
+            }
+            if let categories = try? await KnowledgeStore.shared.categories(), !Task.isCancelled {
                 rootCategories = categories.filter { $0.parentID == nil }
-                offlineStatus = rootCategories.contains { $0.articleCount > 0 } ? .ready : .empty
-            } catch {
-                guard !Task.isCancelled else { return }
-                offlineStatus = .unavailable
             }
-            if let bytes = try? await ModelStorage.shared.installedBytes(), !Task.isCancelled {
-                modelBytes = bytes
-            }
-        }
-    }
-
-    private var statusCard: some View {
-        HStack(spacing: 12) {
-            statusIcon
-            VStack(alignment: .leading, spacing: 2) {
-                Text(statusTitle)
-                    .font(.subheadline.weight(.semibold))
-                Text(statusDetail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(14)
-        .background(
-            Color(.secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
-    }
-
-    @ViewBuilder
-    private var statusIcon: some View {
-        switch offlineStatus {
-        case .checking:
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: 24, height: 24)
-        case .ready:
-            Image(systemName: "checkmark.circle.fill")
-                .font(.title2)
-                .foregroundStyle(.green)
-        case .empty:
-            Image(systemName: "tray")
-                .font(.title2)
-                .foregroundStyle(.orange)
-        case .unavailable:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.title2)
-                .foregroundStyle(.red)
-        }
-    }
-
-    private var statusTitle: String {
-        switch offlineStatus {
-        case .checking: "Kütüphane kontrol ediliyor"
-        case .ready: "Çevrim dışı hazır"
-        case .empty: "Kütüphane boş"
-        case .unavailable: "Kütüphane erişilemiyor"
-        }
-    }
-
-    private var statusDetail: String {
-        switch offlineStatus {
-        case .checking:
-            "Çevrim dışı içerik hazırlanıyor"
-        case .ready:
-            "\(totalArticles) kayıt · Yerel AI \(useAI ? "açık" : "kapalı") · Model \(modelBytes == nil ? "kurulu değil" : "kurulu")"
-        case .empty:
-            "Yerel içerik bulunamadı"
-        case .unavailable:
-            "Yerel veritabanı açılamadı"
+            loading = false
         }
     }
 
