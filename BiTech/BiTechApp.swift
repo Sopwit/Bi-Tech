@@ -673,8 +673,7 @@ struct LibraryView: View {
                             } label: {
                                 HStack(alignment: .center, spacing: 10) {
                                     if LibraryImageStore.entry(for: article.title) != nil {
-                                        LibraryAsyncImage(title: article.title, height: 44, cornerRadius: 8)
-                                            .frame(width: 44, height: 44)
+                                        LibraryAsyncImage(title: article.title, width: 44, height: 44, cornerRadius: 8)
                                     } else if article.isSourceDirectory {
                                         Image(systemName: "building.columns")
                                             .font(.subheadline)
@@ -825,38 +824,40 @@ private enum LibraryImageStore {
 
 private struct LibraryAsyncImage: View {
     let title: String
+    var width: CGFloat? = nil
     let height: CGFloat
     let cornerRadius: CGFloat
     @State private var image: UIImage?
 
-    init(title: String, height: CGFloat, cornerRadius: CGFloat) {
+    init(title: String, width: CGFloat? = nil, height: CGFloat, cornerRadius: CGFloat) {
         self.title = title
+        self.width = width
         self.height = height
         self.cornerRadius = cornerRadius
         _image = State(initialValue: LibraryImageStore.cachedImage(for: title))
     }
 
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Color(.tertiarySystemGroupedBackground)
+        Color(.tertiarySystemGroupedBackground)
+            .frame(maxWidth: width == nil ? .infinity : nil)
+            .frame(width: width, height: height)
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                }
             }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: title) {
-            guard image == nil else { return }
-            let loaded = await LibraryImageStore.loadImage(for: title)
-            if !Task.isCancelled {
-                image = loaded
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .task(id: title) {
+                guard image == nil else { return }
+                let loaded = await LibraryImageStore.loadImage(for: title)
+                if !Task.isCancelled {
+                    image = loaded
+                }
             }
-        }
     }
 }
 
