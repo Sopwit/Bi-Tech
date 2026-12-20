@@ -13,14 +13,14 @@ final class KnowledgeStoreTests: XCTestCase {
         ), 9)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM articles WHERE record_type = 'article'", on: url
-        ), 606)
+        ), 598)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM articles WHERE record_type = 'directory'", on: url
         ), 8)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 614)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 703)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 703)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM sources", on: url), 585)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 606)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 695)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 695)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM sources", on: url), 577)
         XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM emergency_cards", on: url), 0)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks WHERE length(trim(body)) = 0", on: url
@@ -50,7 +50,7 @@ final class KnowledgeStoreTests: XCTestCase {
                 XCTAssertFalse(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 count += 1
             }
-            XCTAssertEqual(count, 703)
+            XCTAssertEqual(count, 695)
         }
     }
 
@@ -58,7 +58,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let categories = try await KnowledgeStore.shared.categories()
         let roots = categories.filter { $0.parentID == nil }
         XCTAssertEqual(roots.count, 9)
-        XCTAssertEqual(roots.reduce(0) { $0 + $1.articleCount }, 614)
+        XCTAssertEqual(roots.reduce(0) { $0 + $1.articleCount }, 606)
         XCTAssertEqual(categories.count, 22)
         XCTAssertEqual(categories.first { $0.id == "biology-cell" }?.articleCount, 4)
         XCTAssertEqual(categories.first { $0.id == "physics-motion" }?.articleCount, 15)
@@ -106,7 +106,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let lines = try String(contentsOf: url, encoding: .utf8)
             .split(whereSeparator: \.isNewline)
         XCTAssertEqual(lines.first, "query\texpected_titles")
-        XCTAssertEqual(lines.count, 21)
+        XCTAssertEqual(lines.count, 53)
 
         let store = KnowledgeStore.shared
         for line in lines.dropFirst() {

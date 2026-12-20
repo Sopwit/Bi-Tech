@@ -22,7 +22,7 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 
 | Kategori | Toplam kayıt |
 | --- | ---: |
-| İlk yardım | 55 |
+| İlk yardım | 47 |
 | Doğal afetler | 93 |
 | Hayatta kalma | 100 |
 | Genel güvenlik | 58 |
@@ -32,7 +32,7 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 | Temel teknik bilgiler | 95 |
 | Hikâyeler ve okuma | 5 |
 
-Güncel SQLite paketi 55 OpenStax kavram özeti, 512 Türkçe Vikipedi girişi, 39 Bi-Tech pratik Türkçe rehber ve hikâye (`tools/practical-guides.tsv`) ile 8 resmî kurum bağlantısını (toplam **614 kayıt**, **703 pasaj**, **585 kaynak**, **9 ana / 13 alt kategori**) içerir. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile şema/içerik sürümü ve manifest hash'i izlenir. 388 başlık `BiTech/LibraryImages/` altındaki çevrim dışı görsellerle eşleştirilmiştir. Tıbbi müdahale ve alakasız toplam 134 Vikipedi maddesi paketten çıkarılmıştır.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 504 Türkçe Vikipedi girişi, 39 Bi-Tech pratik Türkçe rehber ve hikâye (`tools/practical-guides.tsv`) ile 8 resmî kurum bağlantısını (toplam **606 kayıt**, **695 pasaj**, **577 kaynak**, **9 ana / 13 alt kategori**) içerir. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi RAG/pasaj aramasından (`searchPassages`) hariç tutulur. `BiTech/LibraryImages/manifest.json` DB ve diskle senkrondur (**353** eşleşmiş başlık, **315** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Tıbbi müdahale ve alakasız toplam 142 Vikipedi maddesi paketten çıkarılmıştır.
 
 Önerilen cihaz içi model: `unsloth/Qwen3-1.7B-GGUF` (`Qwen3-1.7B-Q4_K_M.gguf`, `1_107_409_472` bayt, SHA-256: `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`). Önceki `Qwen3-0.6B-Q4_K_M` dosyası geriye dönük uyumluluk için desteklenmeye devam eder.
 
