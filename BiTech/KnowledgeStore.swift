@@ -70,6 +70,38 @@ actor KnowledgeStore {
         "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum"
     ]
 
+    private static let turkishSuffixes: [String] = [
+        "larımızdan", "lerimizden", "larından", "lerinden", "larımızda", "lerimizde",
+        "larındaki", "lerindeki", "larımızı", "lerimizi", "larını", "lerini",
+        "larının", "lerinin", "larına", "lerine", "larında", "lerinde",
+        "lardan", "lerden", "larımız", "lerimiz", "larım", "lerim",
+        "sından", "sinden", "sundan", "sünden", "ndan", "nden",
+        "daki", "deki", "taki", "teki", "ıyla", "iyle", "uyla", "üyle",
+        "ylar", "yler", "ların", "lerin", "lara", "lere", "ları", "leri",
+        "ında", "inde", "unda", "ünde", "sını", "sini", "sunu", "sünü",
+        "sına", "sine", "suna", "süne", "sında", "sinde", "sunda", "sünde",
+        "nın", "nin", "nun", "nün", "dan", "den", "tan", "ten",
+        "yla", "yle", "lar", "ler", "lık", "lik", "luk", "lük",
+        "yı", "yi", "yu", "yü", "ya", "ye", "da", "de", "ta", "te",
+        "ın", "in", "un", "ün", "na", "ne", "la", "le", "ı", "i", "u", "ü", "a", "e"
+    ]
+
+    private static func turkishStem(_ token: Substring) -> String {
+        var word = String(token)
+        for _ in 0..<2 {
+            var matched = false
+            for suffix in turkishSuffixes {
+                if word.hasSuffix(suffix) && word.count - suffix.count >= 4 {
+                    word.removeLast(suffix.count)
+                    matched = true
+                    break
+                }
+            }
+            if !matched { break }
+        }
+        return word
+    }
+
     private static func searchWords(in text: String) -> [Substring] {
         let normalized = text.lowercased(with: Locale(identifier: "tr"))
         let filtered = normalized.split { !$0.isLetter && !$0.isNumber }
@@ -252,10 +284,20 @@ actor KnowledgeStore {
         let exactMatches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: strict, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
         if !exactMatches.isEmpty { return exactMatches }
 
-        // Fall back to OR + prefix matching so conversational Turkish questions still hit local sources.
-        let relaxed = terms.map { term in
-            term.count >= 4 ? "\"\(term)\"*" : "\"\(term)\""
-        }.joined(separator: " OR ")
+        // Fall back to OR + Turkish stem prefix matching so inflected questions
+        // ("pusulayı nasıl kullancam") reliably retrieve the right local guide.
+        var expanded: [String] = []
+        var seen: Set<String> = []
+        for term in terms {
+            let raw = String(term)
+            let stem = Self.turkishStem(term)
+            for candidate in [stem, raw] {
+                if seen.insert(candidate).inserted {
+                    expanded.append(candidate.count >= 4 ? "\"\(candidate)\"*" : "\"\(candidate)\"")
+                }
+            }
+        }
+        let relaxed = expanded.joined(separator: " OR ")
         return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
     }
 

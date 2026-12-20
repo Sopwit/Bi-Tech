@@ -31,7 +31,7 @@ def clean_extract(text):
     return text
 
 
-def fetch_topics(topics):
+def fetch_topics(topics, exchars=2400):
     grouped = defaultdict(list)
     for category, title, *project in topics:
         grouped[project[0] if project else "wikipedia"].append((category, title))
@@ -43,7 +43,7 @@ def fetch_topics(topics):
             params = urlencode({
                 "action": "query", "format": "json", "formatversion": 2, "redirects": 1,
                 "prop": "extracts|revisions|pageprops|info", "exintro": 1, "explaintext": 1,
-                "exchars": 750, "exlimit": "max", "rvprop": "ids|timestamp", "inprop": "url",
+                "exchars": exchars, "exlimit": "max", "rvprop": "ids|timestamp", "inprop": "url",
                 "titles": "|".join(title for _, title in batch), "maxlag": 5,
             })
             request = Request(f"https://{host}/w/api.php?{params}", headers={

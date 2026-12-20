@@ -8,8 +8,10 @@ struct InstalledModel: Sendable {
 
 actor ModelStorage {
     static let shared = ModelStorage()
-    static let recommendedSHA256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
-    private static let recommendedBytes = 484_220_320
+    static let recommendedSHA256 = "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+    static let recommendedBytes = 1_107_409_472
+    static let legacy06BSHA256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
+    private static let legacy06BBytes = 484_220_320
 
     enum SelectionError: Error { case missingModel }
 
@@ -77,6 +79,9 @@ actor ModelStorage {
               properties.isRegularFile == true,
               let fileSize = properties.fileSize, fileSize > 24 else { throw ImportError.invalidFile }
         if expected == Self.recommendedSHA256 && fileSize != Self.recommendedBytes {
+            throw ImportError.invalidFile
+        }
+        if expected == Self.legacy06BSHA256 && fileSize != Self.legacy06BBytes {
             throw ImportError.invalidFile
         }
 

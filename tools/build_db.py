@@ -149,6 +149,31 @@ def load_articles():
             "risk": "critical", "review_status": "editorial", "record_type": "directory",
         }
 
+    guides = tools / "practical-guides.tsv"
+    if guides.is_file():
+        with guides.open(encoding="utf-8", newline="") as content:
+            for category, title, body in csv.reader(content, delimiter="\t"):
+                slug = hashlib.sha256(title.encode("utf-8")).hexdigest()[:10]
+                yield {
+                    "title": title,
+                    "body": body.replace("\\n", "\n"),
+                    "publisher": "Bi-Tech Pratik Rehberler",
+                    "category": category,
+                    "source_url": "https://github.com/Sopwit/Bi-Tech",
+                    "revision_url": f"https://github.com/Sopwit/Bi-Tech#guide-{slug}",
+                    "history_url": None,
+                    "authors": "Bi-Tech",
+                    "revision": "Pratik rehber v1",
+                    "license": "CC BY-SA 4.0",
+                    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                    "updated_at": "2026-12-20",
+                    "retrieved_at": None,
+                    "changes": "Adım adım Türkçe çevrim dışı uygulama rehberi.",
+                    "language": "tr",
+                    "risk": "general",
+                    "review_status": "editorial",
+                }
+
 
 def load_approved_emergency_cards():
     """Load only fully reviewed, approved emergency cards if the file exists."""
