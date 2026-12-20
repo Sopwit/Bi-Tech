@@ -869,9 +869,10 @@ private struct ArticleDetailView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if article.sourceURL != nil || article.sourceHistoryURL != nil || article.licenseURL != nil {
+            let hasWebSource = article.sourceURL.map { $0.scheme == "https" || $0.scheme == "http" } ?? false
+            if hasWebSource || article.sourceHistoryURL != nil || article.licenseURL != nil {
                 Section("Bağlantılar") {
-                    if let url = article.sourceURL {
+                    if let url = article.sourceURL, url.scheme == "https" || url.scheme == "http" {
                         Link(
                             article.isSourceDirectory ? "Kurum sayfasını aç (internet gerekir)" : "Kaynak sürümünü aç",
                             destination: url
@@ -1338,7 +1339,7 @@ struct AssistantView: View {
                     ArticleDetailView(article: source)
                 }
                 .font(.caption2)
-                if let url = source.sourceURL {
+                if let url = source.sourceURL, url.scheme == "https" || url.scheme == "http" {
                     Link("Kaynağı aç", destination: url)
                         .font(.caption2)
                 }
