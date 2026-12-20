@@ -10,6 +10,8 @@ struct PassageEvidence: Sendable {
 }
 
 struct Article: Identifiable, Sendable {
+    static let readingCategoryID = "stories"
+
     let articleID: Int64
     let passage: PassageEvidence?
     var id: String {
@@ -30,6 +32,9 @@ struct Article: Identifiable, Sendable {
     let sourceRetrievedAt: String?
     let sourceChanges: String
     let isSourceDirectory: Bool
+    var categoryID = ""
+
+    var isReadingEntry: Bool { categoryID == Self.readingCategoryID }
 }
 
 struct LibraryCategory: Identifiable, Sendable {
@@ -329,7 +334,8 @@ actor KnowledgeStore {
             sql = """
                 SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,
                        COALESCE(parent.name || ' / ', '') || category.name, s.license, NULL, NULL, NULL,
-                       s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type
+                       s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type,
+                       a.category_id
                 FROM articles a
                 JOIN sources s ON s.id = a.source_id
                 JOIN categories category ON category.id = a.category_id
@@ -342,7 +348,8 @@ actor KnowledgeStore {
             sql = """
                 SELECT a.id, a.title, \(passages ? "c.body" : "a.body"), s.publisher, s.revision, s.revision_url,
                        COALESCE(parent.name || ' / ', '') || category.name, s.license, c.id, c.section, c.ordinal,
-                       s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type
+                       s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type,
+                       a.category_id
                 FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
                 JOIN articles a ON a.id = c.article_id
                 JOIN sources s ON s.id = a.source_id
@@ -446,7 +453,8 @@ actor KnowledgeStore {
                 sourceUpdatedAt: column(14),
                 sourceRetrievedAt: sqlite3_column_type(statement, 15) == SQLITE_NULL ? nil : column(15),
                 sourceChanges: column(16),
-                isSourceDirectory: column(17) == "directory"
+                isSourceDirectory: column(17) == "directory",
+                categoryID: column(18)
             ))
             if passages && articles.count == 5 { return articles }
             if !passages && hasWords && articles.count == 20 { return articles }
@@ -470,7 +478,10 @@ actor KnowledgeStore {
         var seenText: Set<String> = []
         for source in sources {
             try Task.checkCancellation()
-            guard !source.isSourceDirectory, let passage = source.passage, source.sourceURL?.scheme == "https",
+            let hasAllowedSourceURL = source.sourceURL?.scheme == "https"
+                || (source.sourceURL?.scheme == "urn"
+                    && source.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)")
+            guard !source.isSourceDirectory, let passage = source.passage, hasAllowedSourceURL,
                   sqlite3_reset(statement) == SQLITE_OK,
                   sqlite3_bind_int64(statement, 1, passage.id) == SQLITE_OK,
                   sqlite3_bind_int64(statement, 2, source.articleID) == SQLITE_OK else { continue }

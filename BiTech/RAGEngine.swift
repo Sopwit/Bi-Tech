@@ -102,7 +102,9 @@ enum RAGEngine {
                 return excerpts("Yerel AI kapalı. Kütüphaneden bulunan pasajlar gösteriliyor.")
             }
 
-            let eligible = Array(matches.filter { $0.license == "CC BY-SA 4.0" }.prefix(3))
+            let eligible = Array(matches.filter {
+                $0.license == "CC BY-SA 4.0" || $0.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)"
+            }.prefix(3))
             if let evidence = try await store.verifiedClaims(for: eligible, query: query) {
                 try Task.checkCancellation()
                 let generated: [GroundedClaim]?
