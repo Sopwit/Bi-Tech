@@ -158,6 +158,11 @@ private struct HomeView: View {
     }
 }
 
+private func directoryTopic(_ title: String) -> String {
+    let parts = title.components(separatedBy: " — ")
+    return parts.count > 1 ? parts.dropFirst().joined(separator: " — ") : title
+}
+
 private struct EmergencyView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var cards: [EmergencyCard] = []
@@ -165,15 +170,25 @@ private struct EmergencyView: View {
     @State private var loading = true
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                emergencyCallCard
-                guidesSection
-                if !directories.isEmpty {
-                    directorySection
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        emergencyCallCard
+                        guidanceNote
+                    }
+                    guidesSection {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            proxy.scrollTo("official-sources", anchor: .top)
+                        }
+                    }
+                    if !directories.isEmpty {
+                        directorySection
+                            .id("official-sources")
+                    }
                 }
+                .padding(16)
             }
-            .padding(16)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Acil Bilgi")
@@ -234,35 +249,92 @@ private struct EmergencyView: View {
         }
     }
 
-    private var guidesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Onaylı rehberler")
+    private var guidanceNote: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Hayati tehlike varsa beklemeden 112'yi arayın. Rehberler ve kurum dizini çevrim dışı görüntülenir; kurum sayfalarına gitmek için internet bağlantısı gerekir.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func sectionHeader(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
                 .font(.headline)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func guidesSection(scrollToSources: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Onaylı rehberler",
+                subtitle: "Bölgenize uygun, uzman incelemesinden geçmiş ve geçerliliği doğrulanmış acil durum yönergeleri."
+            )
 
             if loading && cards.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Kontrol ediliyor...")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rehberler kontrol ediliyor")
+                            .font(.subheadline.weight(.medium))
+                        Text("Bölgenize uygun onaylı kartlar aranıyor.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 .padding(14)
                 .background(cardBackground)
             } else if cards.isEmpty {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "doc.text.magnifyingglass")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Bölgenizde henüz uzman onaylı acil bilgi kartı bulunmuyor.")
-                            .font(.subheadline.weight(.medium))
-                        Text("Bu sırada 112'yi arayabilir veya aşağıdaki resmî kurum kaynaklarına bakabilirsiniz.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.secondary.opacity(0.12))
+                                .frame(width: 40, height: 40)
+                            Image(systemName: "checkmark.shield")
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Bu bölge için onaylı rehber henüz yayımlanmadı")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Rehberler yalnızca uzman incelemesi ve geçerlilik kontrolünden sonra gösterilir. Acil durumda 112'yi arayın; hazırlık ve güvenlik bilgileri için resmî kurum kaynaklarına başvurun.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    Spacer(minLength: 0)
+
+                    if !directories.isEmpty {
+                        Button(action: scrollToSources) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "building.columns")
+                                Text("Resmî kaynaklara git")
+                                    .font(.subheadline.weight(.medium))
+                                Spacer()
+                                Image(systemName: "arrow.down")
+                            }
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(
+                                Color.accentColor.opacity(0.1),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .padding(14)
                 .background(cardBackground)
@@ -314,13 +386,10 @@ private struct EmergencyView: View {
 
     private var directorySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Resmî kaynaklar")
-                    .font(.headline)
-                Text("Kurum sayfaları internet bağlantısıyla açılır.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            sectionHeader(
+                "Resmî kaynaklar",
+                subtitle: "AFAD, Türk Kızılay ve Sağlık Bakanlığı tarafından yayımlanan ilk yardım, güvenlik ve afet hazırlığı sayfaları. Açmak için internet bağlantısı gerekir."
+            )
 
             VStack(spacing: 0) {
                 ForEach(Array(directories.enumerated()), id: \.element.id) { index, item in
@@ -331,7 +400,7 @@ private struct EmergencyView: View {
                     NavigationLink {
                         ArticleDetailView(article: item)
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(alignment: .top, spacing: 12) {
                             ZStack {
                                 Circle()
                                     .fill(Color.accentColor.opacity(0.12))
@@ -340,19 +409,25 @@ private struct EmergencyView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(Color.accentColor)
                             }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.source)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                                Text(directoryTopic(item.title))
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(.primary)
                                     .multilineTextAlignment(.leading)
-                                Text(item.source)
+                                Text(item.text)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
                             }
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tertiary)
+                                .padding(.top, 2)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
@@ -362,6 +437,17 @@ private struct EmergencyView: View {
                 }
             }
             .background(cardBackground)
+
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "globe")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("Bağlantılar cihazdaki resmî kurum dizininden gelir. Kurum sayfası tarayıcıda açılır.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 4)
         }
     }
 
@@ -396,8 +482,14 @@ private struct EmergencyCardDetail: View {
                 )
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Kaynak bilgileri")
-                        .font(.headline)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Kaynak ve güven bilgisi")
+                            .font(.headline)
+                        Text("Bu rehber, yayıncı kaynağı ve uzman inceleme kaydıyla birlikte sunulur.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
                     VStack(spacing: 0) {
                         infoRow("Kaynak", card.source)
@@ -419,9 +511,14 @@ private struct EmergencyCardDetail: View {
                         HStack(spacing: 10) {
                             Image(systemName: "arrow.up.right.square")
                                 .foregroundStyle(Color.accentColor)
-                            Text("Yayıncı kaynağını aç")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Yayıncı kaynağını aç")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text("Resmî kaynağı tarayıcıda açar · İnternet gerekir")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
@@ -524,12 +621,19 @@ struct LibraryView: View {
                             NavigationLink {
                                 ArticleDetailView(article: article)
                             } label: {
-                                HStack(alignment: .top, spacing: 10) {
-                                    if article.isSourceDirectory {
+                                HStack(alignment: .center, spacing: 10) {
+                                    if let thumb = LibraryImageStore.image(for: article.title) {
+                                        Image(uiImage: thumb)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 44, height: 44)
+                                            .clipped()
+                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    } else if article.isSourceDirectory {
                                         Image(systemName: "building.columns")
                                             .font(.subheadline)
                                             .foregroundStyle(.secondary)
-                                            .padding(.top, 3)
+                                            .frame(width: 24)
                                     }
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(article.title)
@@ -612,21 +716,78 @@ private struct CategoryFilterMenu: View {
     }
 }
 
+private enum LibraryImageStore {
+    struct Entry: Decodable {
+        let file: String
+        let source: String
+        let license: String
+    }
+
+    private static let entries: [String: Entry] = {
+        guard let url = Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "LibraryImages"),
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode([String: Entry].self, from: data) else {
+            return [:]
+        }
+        return decoded
+    }()
+
+    static func entry(for title: String) -> Entry? {
+        entries[title]
+    }
+
+    static func image(for title: String) -> UIImage? {
+        guard let entry = entries[title],
+              let url = Bundle.main.url(forResource: entry.file, withExtension: nil, subdirectory: "LibraryImages"),
+              let data = try? Data(contentsOf: url) else {
+            return nil
+        }
+        return UIImage(data: data)
+    }
+}
+
 private struct ArticleDetailView: View {
     let article: Article
 
     var body: some View {
+        let imageEntry = LibraryImageStore.entry(for: article.title)
+        let image = LibraryImageStore.image(for: article.title)
         List {
+            if let image {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 200)
+                            .clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        if let entry = imageEntry {
+                            Text("Görsel: \(entry.license)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                }
+            }
+
             Section {
                 if article.isSourceDirectory {
-                    Label("Kurum kaynak dizini", systemImage: "building.columns")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    Label("Resmî kurum kaynağı", systemImage: "building.columns")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
                 }
                 Text(article.text)
                     .font(.body)
                     .lineSpacing(4)
                     .textSelection(.enabled)
+                if article.isSourceDirectory {
+                    Text("Bu kayıt kurumun resmî sayfasına yönlendirir. Ayrıntılı içerik için aşağıdaki bağlantıyı açın; internet bağlantısı gerekir.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("Kaynak bilgileri") {
@@ -663,7 +824,7 @@ private struct ArticleDetailView: View {
                 }
             }
         }
-        .navigationTitle(article.title)
+        .navigationTitle(article.isSourceDirectory ? directoryTopic(article.title) : article.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
