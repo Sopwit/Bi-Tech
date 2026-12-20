@@ -17,7 +17,7 @@ open BiTech.xcodeproj
 
 ## Yerel kütüphane ve model
 
-Kütüphane, uygulamayla gelen `knowledge.db` içinde dokuz ana kategoriye ayrılmış 595 yazı, 718 pasaj, 681 FTS5 indeksli pasaj ve 8 resmî kurum bağlantısı içerir. Toplam 603 kayıt ve 574 kaynak vardır. Hikâyeler ve Okuma rafında 11 özgün Türkçe tam metin bulunur. Bu metinler ayrı okuyucuda çevrimdışı açılır ve RAG indeksinden hariç tutulur. Uygulama cihazdaki salt okunur paketi arar. Kaynak baskıları, bölüm numaraları ve lisans bilgisi [içerik manifestinde](tools/KNOWLEDGE-SOURCES.md).
+Kütüphane, uygulamayla gelen `knowledge.db` içinde dokuz ana kategoriye ayrılmış 595 yazı, 719 pasaj, 682 FTS5 indeksli pasaj ve 8 resmî kurum bağlantısı içerir. Toplam 603 kayıt ve 574 kaynak vardır. Hikâyeler ve Okuma rafında 11 özgün Türkçe tam metin bulunur. Bu metinler ayrı okuyucuda çevrimdışı açılır ve RAG indeksinden hariç tutulur. Uygulama cihazdaki salt okunur paketi arar. Kaynak baskıları, bölüm numaraları ve lisans bilgisi [içerik manifestinde](tools/KNOWLEDGE-SOURCES.md).
 
 Ayarlar'da **Qwen3 1.7B Q4_K_M** GGUF dosyasını seçin (önceki Qwen3 0.6B Q4_K_M dosyası da geriye dönük uyumluluk için desteklenir). Önerilen dağıtımın SHA-256 değeri önceden doldurulur. [Q4_K_M dosyası](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/blob/main/Qwen3-1.7B-Q4_K_M.gguf) Model paketi uygulamaya gömülmez. Asistan FTS5 ile aday pasajları bulur. Qwen3, doğrulanmış CC BY-SA 4.0 pasajlarına dayanarak kendi Türkçe cümlelerini üretir. Her iddia için kaynak kimliği ve sayılar denetlenir, ardından yerel model ayrı bir geçişte iddia desteğini değerlendirir. Yanıtta kaynak bağlantısı ve dayanak pasajı gösterilir. Kaynak yetersizse model çağrılmadan durum mesajı gösterilir. Kritik ve belirsiz yüksek riskli sorgular modele gönderilmeden `SafetyRouter` ile yönlendirilir. Cihaz bölgesine uyan uzman onaylı acil kart varsa Asistan kartı gösterir; yoksa güvenli acil yardım yönlendirmesi verilir. Resmî kurum dizini bağlantıları çevrimiçi açılır. [Qwen3 1.7B GGUF model kartı](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF)
 
@@ -34,7 +34,7 @@ Model kopyalama adımları ve yerel imzalama durumu [iPhone 13 hazırlığında]
 - `tools/` — bilgi paketi üretimi, MediaWiki aday edinimi ve llama.cpp kurulumu
 - `docs/` — sürüm kaydı, cihaz kurulumu ve mimari kararlar
 
-`models/`, `Vendor/`, `build/` ve üretilen `BiTech/knowledge.db` dosyası Git dışında tutulur; ilgili komutlarla yeniden üretilir. 53 etiketli arama senaryosu `tools/evaluate_retrieval.py` ile değerlendirilir. iOS regresyonları paylaşılan **BiTech** şemasının `BiTechTests` hedefinde çalışır.
+`models/`, `Vendor/`, `build/` ve üretilen `BiTech/knowledge.db` dosyası Git dışında tutulur; ilgili komutlarla yeniden üretilir. 54 etiketli arama senaryosu `tools/evaluate_retrieval.py` ile değerlendirilir. iOS regresyonları paylaşılan **BiTech** şemasının `BiTechTests` hedefinde çalışır.
 
 ## Çevrim dışı CLI
 

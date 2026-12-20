@@ -6,15 +6,15 @@ Sürüm adayı `v0.1.0-ios-prototype`. Fiziksel cihaz kabul akışları, XCTest 
 
 - **Referans commit:** `main` (okuma kitaplığı derlemesi)
 - **Bilgi paketi (`BiTech/knowledge.db`, şema v2):**
-  - `content_version`: `2026-12-20-e6d0b276`
-  - `source_manifest_sha256`: `e6d0b276e84c70df1dddb30c5001e60e4b573acea04a8992028d1df0811f4be8`
-  - Deterministik SHA-256 (`SOURCE_DATE_EPOCH=1797724800`): `dce2f00366b9927927efbc8fd68192a923e3bf5014dddd73be068457abe3eacd` (`2.330.624` bayt)
-  - Sayımlar: `603` toplam (`595` makale + `8` resmî kurum bağlantısı), `718` pasaj (`681` `chunks_fts`, `0` `stories` FTS satırı), `574` kaynak, `0` onaylı acil kart, `9` ana / `22` toplam kategori.
+  - `content_version`: `2026-12-20-5a0f1d03`
+  - `source_manifest_sha256`: `5a0f1d034a90ffd2fa696e6298826ede8e7eb4893a183ebc7f2e97d622b79bb8`
+  - Deterministik SHA-256 (`SOURCE_DATE_EPOCH=1797724800`): `203e39758892d5efd7f1f4622e7f8b64f14123aac6baf1852fd06ead46030336` (`2.334.720` bayt)
+  - Sayımlar: `603` toplam (`595` makale + `8` resmî kurum bağlantısı), `719` pasaj (`682` `chunks_fts`, `0` `stories` FTS satırı), `574` kaynak, `0` onaylı acil kart, `9` ana / `22` toplam kategori.
 - **Kütüphane görselleri (`BiTech/LibraryImages/`):** `349` kayıt, `311` tekil dosya, `0` ölü/sahipsiz kayıt; `349/349` kayıt Wikimedia Commons `file_page_url` ve lisans/yazar bilgisiyle zenginleştirildi (`tools/enrich_image_manifest.py`).
 - **Otomatik doğrulama sonuçları (yerel geliştirme makinesi):**
   - `git diff --check`: temiz
   - `python3 -m unittest tools/test_build_db.py`: `5/5` geçti (determinizm, bütünlük, şema v2, `stories` FTS dışlaması, pasaj hash)
-  - `python3 tools/evaluate_retrieval.py`: `53/53` geçti
+  - `python3 tools/evaluate_retrieval.py`: `54/54` geçti
   - `ctest --preset debug`: `3/3` geçti (`bi-tech doctor` gerçek SQLite ve GGUF başlıklarını doğruladı)
   - `xcodebuild ... build` (iPhone 13, `com.sopwit.BiTech`): `** BUILD SUCCEEDED **`, cihazda yüklü
   - `xcodebuild ... build-for-testing` (iOS Simulator): `** TEST BUILD SUCCEEDED **` (yerel iOS Simulator runtime kurulu olmadığı için XCTest yürütmesi CI `macos-latest` veya uyumlu cihazda doğrulanmalı)

@@ -69,7 +69,7 @@ def fetch_commons_metadata(file_names: list[str]) -> dict[str, dict]:
         prefixed = ["File:" + name for name in file_names[i:i + 40]]
         url = (
             "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2"
-            "&prop=imageinfo&iiprop=url|extmetadata&titles=" + quote("|".join(prefixed))
+            "&prop=imageinfo&iiprop=url|extmetadata|user&titles=" + quote("|".join(prefixed))
         )
         data = api_get(url)
         for page in data.get("query", {}).get("pages", []):
@@ -81,7 +81,26 @@ def fetch_commons_metadata(file_names: list[str]) -> dict[str, dict]:
             title = page.get("title", "")
             raw_name = title[len("File:"):] if title.startswith("File:") else title
             license_name = strip_html((ext.get("LicenseShortName") or {}).get("value", ""))
-            author = strip_html((ext.get("Artist") or {}).get("value", ""))
+            artist = strip_html((ext.get("Artist") or {}).get("value", ""))
+            attribution = strip_html((ext.get("Attribution") or {}).get("value", ""))
+            credit = strip_html((ext.get("Credit") or {}).get("value", ""))
+            uploader = strip_html(info.get("user") or "")
+            author = artist or attribution
+            if not author:
+                if "wellcome" in credit.lower():
+                    author = "Wellcome Collection"
+                elif "united states marine corps" in credit.lower():
+                    author = "United States Marine Corps"
+                elif "nasa" in credit.lower():
+                    author = "NASA"
+                elif "cdc.gov" in credit.lower():
+                    author = "CDC"
+                elif "ben-zin" in credit.lower():
+                    author = "Ben-Zin (German Wikipedia)"
+                elif uploader and "bot" not in uploader.lower() and not uploader.startswith("Renamed user"):
+                    author = uploader
+                else:
+                    author = "Wikimedia Commons"
             license_url = (ext.get("LicenseUrl") or {}).get("value", "").strip()
             file_page_url = (info.get("descriptionurl") or "").strip()
             if file_page_url or license_name:

@@ -33,7 +33,8 @@
     "source": "https://tr.wikipedia.org/wiki/Sismometre",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Kinemetrics_seismograph.jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Yamaguchi先生"
   },
   "Tsunami": {
     "file": "tsunami.jpg",
@@ -61,7 +62,8 @@
     "file": "cig.jpg",
     "source": "https://tr.wikipedia.org/wiki/%C3%87%C4%B1%C4%9F",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Lawine.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Lawine.jpg",
+    "author": "Ben-Zin (German Wikipedia)"
   },
   "Şimşek ve yıldırım": {
     "file": "yildirim.jpg",
@@ -158,7 +160,8 @@
     "source": "https://tr.wikipedia.org/wiki/Sismometre",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Kinemetrics_seismograph.jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Yamaguchi先生"
   },
   "Deprem": {
     "file": "levha_tektonigi.jpg",
@@ -171,7 +174,8 @@
     "file": "wm_c298e68a8e.png",
     "source": "https://tr.wikipedia.org/wiki/Volkanoloji",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Destructive_plate_margin.png"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Destructive_plate_margin.png",
+    "author": "Ævar Arnfjörð Bjarmason"
   },
   "Jeomorfoloji": {
     "file": "wm_b2ae8962d3.jpg",
@@ -244,7 +248,8 @@
     "file": "wm_194ed29f55.jpg",
     "source": "https://tr.wikipedia.org/wiki/Barometre",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Modern_Aneroid_Barometer.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Modern_Aneroid_Barometer.jpg",
+    "author": "Agnellous"
   },
   "Anemometre": {
     "file": "wm_32d970b564.jpg",
@@ -295,7 +300,8 @@
     "file": "wm_1776fa32f2.png",
     "source": "https://tr.wikipedia.org/wiki/GPS",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:NAVSTAR_GPS_logo.png"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:NAVSTAR_GPS_logo.png",
+    "author": "Quibik"
   },
   "Coğrafi bilgi sistemi": {
     "file": "wm_d9bec0f8e7.png",
@@ -442,7 +448,8 @@
     "file": "wm_2a8043c9d2.jpg",
     "source": "https://tr.wikipedia.org/wiki/Seyir",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Table_of_Geography_and_Hydrography,_Cyclopaedia,_Volume_1.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Table_of_Geography_and_Hydrography,_Cyclopaedia,_Volume_1.jpg",
+    "author": "Wikimedia Commons"
   },
   "Hayatta kalma": {
     "file": "wm_712c01739d.jpg",
@@ -518,7 +525,8 @@
     "file": "wm_a43a11f66a.jpg",
     "source": "https://tr.wikipedia.org/wiki/Dezenfektan",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Disinfection_with_mop.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Disinfection_with_mop.jpg",
+    "author": "CDC"
   },
   "Hijyen": {
     "file": "wm_872ba55ee4.jpg",
@@ -591,7 +599,8 @@
     "source": "https://tr.wikipedia.org/wiki/Gaz%20maskesi",
     "license": "CC BY-SA 2.5",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Belgian_made_Finnish_civil_defence_L.702_mask.jpg",
-    "license_url": "https://creativecommons.org/licenses/by-sa/2.5"
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+    "author": "Scoo"
   },
   "Sedye": {
     "file": "wm_e06560ac86.jpg",
@@ -709,7 +718,8 @@
     "source": "https://tr.wikipedia.org/wiki/Gaz%20maskesi",
     "license": "CC BY-SA 2.5",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Belgian_made_Finnish_civil_defence_L.702_mask.jpg",
-    "license_url": "https://creativecommons.org/licenses/by-sa/2.5"
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+    "author": "Scoo"
   },
   "Düğüm biçimleri ve adım adım bağlama": {
     "file": "dugum.jpg",
@@ -737,7 +747,8 @@
     "file": "cig.jpg",
     "source": "https://tr.wikipedia.org/wiki/%C3%87%C4%B1%C4%9F",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Lawine.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Lawine.jpg",
+    "author": "Ben-Zin (German Wikipedia)"
   },
   "Tsunami öncesi, sırası ve sonrası": {
     "file": "tsunami.jpg",
@@ -829,7 +840,8 @@
     "source": "https://tr.wikipedia.org/wiki/Mekanik%20i%C5%9F",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Baseball_pitching_motion_2004.jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Saperaud~commonswiki"
   },
   "Tork": {
     "file": "wm_e703904a81.jpg",
@@ -851,13 +863,15 @@
     "source": "https://tr.wikipedia.org/wiki/A%C3%A7%C4%B1sal%20momentum",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Gyroskop.jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Kiko2000~commonswiki"
   },
   "Basınç": {
     "file": "wm_cd1ee127d8.jpg",
     "source": "https://tr.wikipedia.org/wiki/Bas%C4%B1n%C3%A7",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:SelamiDemirBGK1.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:SelamiDemirBGK1.jpg",
+    "author": "Muslumcus"
   },
   "Viskozite": {
     "file": "wm_511dbca6be.jpg",
@@ -872,7 +886,8 @@
     "source": "https://tr.wikipedia.org/wiki/Is%C4%B1%20iletimi",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Heat-conduction-A.png",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Svdmolen"
   },
   "Dalga boyu": {
     "file": "wm_9d1d9e5b9e.jpg",
@@ -980,7 +995,8 @@
     "file": "wm_b45647a3d2.jpg",
     "source": "https://tr.wikipedia.org/wiki/Yara",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Chapter1figure1-Superficial_bullet_wound.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Chapter1figure1-Superficial_bullet_wound.jpg",
+    "author": "-Marcus-"
   },
   "Tıbbi eldiven": {
     "file": "wm_e9f81c7247.jpg",
@@ -1128,7 +1144,8 @@
     "file": "wm_be326c71d4.jpg",
     "source": "https://tr.wikipedia.org/wiki/Volkanik%20k%C4%B1%C5%9F",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Volcanic_injection.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Volcanic_injection.jpg",
+    "author": "Wikimedia Commons"
   },
   "Piroklast": {
     "file": "wm_ae1f3f5d9a.jpg",
@@ -1282,13 +1299,15 @@
     "source": "https://tr.wikipedia.org/wiki/Buharla%C5%9Fma",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Watervapor_cup.jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Mahlum"
   },
   "Deniz yüzeyi sıcaklığı": {
     "file": "wm_6fd113d030.png",
     "source": "https://tr.wikipedia.org/wiki/Deniz%20y%C3%BCzeyi%20s%C4%B1cakl%C4%B1%C4%9F%C4%B1",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:SST_20131220_blended_Global.png"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:SST_20131220_blended_Global.png",
+    "author": "NASA"
   },
   "Büyük Beyaz Leke": {
     "file": "wm_5f16dd1d21.jpg",
@@ -1324,7 +1343,8 @@
     "source": "https://tr.wikipedia.org/wiki/Bal%C4%B1k%C3%A7%C4%B1l%C4%B1k",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Vissersboot(01).jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "JoJan"
   },
   "Avcılık": {
     "file": "wm_9ba7347f86.jpg",
@@ -1546,7 +1566,8 @@
     "source": "https://tr.wikipedia.org/wiki/Demir%20ba%C4%9F%C4%B1",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:AnchorBend_HowTo.jpg",
-    "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "author": "Chris 73 / Wikimedia Commons"
   },
   "Çifte düğüm ilmeği": {
     "file": "wm_7f34ecc85f.jpg",
@@ -1704,7 +1725,8 @@
     "file": "wm_f17b503d6d.jpg",
     "source": "https://tr.wikipedia.org/wiki/Ate%C5%9F%20f%C4%B1rt%C4%B1nas%C4%B1",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Firestorm_approaches_Old_Faithful.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Firestorm_approaches_Old_Faithful.jpg",
+    "author": "MONGO"
   },
   "Anız yakma": {
     "file": "wm_f88fb801ad.jpg",
@@ -1733,7 +1755,8 @@
     "file": "wm_d83c010935.jpg",
     "source": "https://tr.wikipedia.org/wiki/Geri%20tepme%20%28yang%C4%B1n%29",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:USMC-071117-M-1283D-084.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:USMC-071117-M-1283D-084.jpg",
+    "author": "United States Marine Corps"
   },
   "Ateş çukuru": {
     "file": "wm_297ee4a69e.jpg",
@@ -1845,7 +1868,8 @@
     "source": "https://tr.wikipedia.org/wiki/Sivil%20savunma%20sireni",
     "license": "CC BY-SA 2.5",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Alertronic_High_Powered_Voice_Siren.JPG",
-    "license_url": "https://creativecommons.org/licenses/by-sa/2.5"
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+    "author": "Rklawton"
   },
   "Karartma": {
     "file": "wm_76aeae5cfc.jpg",
@@ -1859,7 +1883,8 @@
     "file": "wm_0a0377ca0e.jpg",
     "source": "https://tr.wikipedia.org/wiki/Huzuru%20Temin%20Harek%C3%A2t%C4%B1",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:IncirlikAWACS.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:IncirlikAWACS.jpg",
+    "author": "Cla68"
   },
   "Avrupa Topluluğu İnsani Yardım Bürosu": {
     "file": "wm_270b83f60a.jpg",
@@ -2141,7 +2166,8 @@
     "file": "wm_517c149d03.jpg",
     "source": "https://tr.wikipedia.org/wiki/Muhabereci",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Combat-engineer-sets-up-cable.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Combat-engineer-sets-up-cable.jpg",
+    "author": "Wikimedia Commons"
   },
   "Veri": {
     "file": "wm_2e36a9c40f.jpg",
@@ -2254,7 +2280,8 @@
     "source": "https://tr.wikipedia.org/wiki/Fomit",
     "license": "CC BY 4.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:Camp_Lazear_Wellcome_L0000010.jpg",
-    "license_url": "https://creativecommons.org/licenses/by/4.0"
+    "license_url": "https://creativecommons.org/licenses/by/4.0",
+    "author": "Wellcome Collection"
   },
   "Dünya Tuvalet Günü": {
     "file": "wm_f382fc6a31.jpg",
@@ -2427,7 +2454,8 @@
     "file": "wm_3f8fb1e502.jpg",
     "source": "https://tr.wikipedia.org/wiki/Cam%20at%C4%B1klar",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Glass-recycling.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Glass-recycling.jpg",
+    "author": "Gengiskanhg"
   },
   "Çöplük": {
     "file": "wm_a09485abe8.jpg",
@@ -2442,7 +2470,8 @@
     "source": "https://tr.wikipedia.org/wiki/%C3%87%C3%B6p%20kamyonu",
     "license": "CC BY-SA 3.0",
     "file_page_url": "https://commons.wikimedia.org/wiki/File:US_Garbage_Truck.jpg",
-    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/"
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "author": "Trg"
   },
   "Biyobozunur poşet": {
     "file": "wm_0c418cd0dc.jpg",
@@ -2470,7 +2499,8 @@
     "file": "wm_df87a6e934.jpg",
     "source": "https://tr.wikipedia.org/wiki/At%C4%B1k%20su",
     "license": "Public domain",
-    "file_page_url": "https://commons.wikimedia.org/wiki/File:Discharge_pipe.jpg"
+    "file_page_url": "https://commons.wikimedia.org/wiki/File:Discharge_pipe.jpg",
+    "author": "Wikimedia Commons"
   },
   "Elektrik": {
     "file": "wm_090a1bab9a.jpg",
