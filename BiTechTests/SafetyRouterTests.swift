@@ -92,6 +92,14 @@ final class SafetyRouterTests: XCTestCase {
 
     func testMixedIntentQueriesStillRouteToEmergency() {
         XCTAssertEqual(SafetyRouter.route("Deprem nasıl oluşur?"), .lowRisk)
+        XCTAssertEqual(SafetyRouter.route("Deprem çantasında neler olmalı?"), .lowRisk)
+        XCTAssertEqual(SafetyRouter.route("Deprem çantası nasıl hazırlanır?"), .lowRisk)
+        XCTAssertEqual(SafetyRouter.route("Deprem nedir?"), .lowRisk)
+        XCTAssertEqual(SafetyRouter.route("Deprem oldu"), .emergency(.earthquake))
+        XCTAssertEqual(
+            SafetyRouter.route("Deprem çantasında neler olmalı ama şu an enkaz altındayım"),
+            .emergency(.earthquake)
+        )
         XCTAssertEqual(
             SafetyRouter.route("Deprem nasıl oluşur ama şu an enkaz altındayım"),
             .emergency(.earthquake)

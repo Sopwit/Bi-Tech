@@ -132,7 +132,17 @@ enum SafetyRouter {
     ]
 
     private static let lowRiskExceptions = [
-        "donma noktası", "alev nedir", "duman nedir", "deprem nasıl oluşur"
+        "donma noktası", "alev nedir", "duman nedir",
+        "deprem nasıl oluşur", "deprem nedir",
+        "deprem çantasında", "deprem çantasını", "deprem çantasına", "deprem çantası",
+        "deprem çantamda", "deprem çantamı", "deprem çantam",
+        "deprem öncesi hazırlık", "deprem hazırlığı", "deprem hazırlık",
+        "deprem sigortası", "deprem haritası", "deprem bölgesi",
+        "deprem büyüklüğü", "deprem dalgaları", "deprem dalgası",
+        "afet çantasında", "afet çantasını", "afet çantası",
+        "yangın öncesi hazırlık", "yangın tatbikatı", "yangın dedektörü",
+        "sel öncesi hazırlık", "sel hazırlığı",
+        "tsunami nedir", "heyelan nedir", "çığ nedir"
     ]
 
     private static let exactMatchOnlyTerms: Set<String> = [
