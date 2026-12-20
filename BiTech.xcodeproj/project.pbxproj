@@ -17,6 +17,7 @@
 		B10000000000000000000031 /* InferenceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000030 /* InferenceEngine.swift */; };
 		B10000000000000000000034 /* SafetyRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000033 /* SafetyRouter.swift */; };
 		B10000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* Assets.xcassets */; };
+		B10000000000000000000038 /* LibraryImages in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000037 /* LibraryImages */; };
 		B10000000000000000000048 /* SafetyRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000043 /* SafetyRouterTests.swift */; };
 		B10000000000000000000049 /* RAGEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* RAGEngineTests.swift */; };
 		B10000000000000000000050 /* KnowledgeStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000045 /* KnowledgeStoreTests.swift */; };
@@ -60,6 +61,7 @@
 		B10000000000000000000032 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		B10000000000000000000033 /* SafetyRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyRouter.swift; sourceTree = "<group>"; };
 		B10000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B10000000000000000000037 /* LibraryImages */ = {isa = PBXFileReference; lastKnownFileType = folder; path = LibraryImages; sourceTree = "<group>"; };
 		B10000000000000000000041 /* BiTechTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiTechTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000043 /* SafetyRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyRouterTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000044 /* RAGEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEngineTests.swift; sourceTree = "<group>"; };
@@ -117,6 +119,7 @@
 				B10000000000000000000030 /* InferenceEngine.swift */,
 				B10000000000000000000033 /* SafetyRouter.swift */,
 				B10000000000000000000035 /* Assets.xcassets */,
+				B10000000000000000000037 /* LibraryImages */,
 				B10000000000000000000032 /* Signing.xcconfig */,
 			);
 			path = BiTech;
@@ -208,6 +211,7 @@
 			files = (
 				B10000000000000000000020 /* knowledge.db in Resources */,
 				B10000000000000000000036 /* Assets.xcassets in Resources */,
+				B10000000000000000000038 /* LibraryImages in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

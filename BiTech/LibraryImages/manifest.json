@@ -1,0 +1,482 @@
+{
+  "Pusula": {
+    "file": "pusula.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Pusula",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Harita": {
+    "file": "harita.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Harita",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Kutup Yıldızı": {
+    "file": "kutup_yildizi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kutup%20Y%C4%B1ld%C4%B1z%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Levha tektoniği": {
+    "file": "levha_tektonigi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Levha%20tektoni%C4%9Fi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sismometre": {
+    "file": "sismometre.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Sismometre",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Tsunami": {
+    "file": "tsunami.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Tsunami",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Yanardağ": {
+    "file": "yanardag.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Yanarda%C4%9F",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sel": {
+    "file": "sel.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Sel",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Çığ": {
+    "file": "cig.jpg",
+    "source": "https://tr.wikipedia.org/wiki/%C3%87%C4%B1%C4%9F",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Şimşek ve yıldırım": {
+    "file": "yildirim.jpg",
+    "source": "https://tr.wikipedia.org/wiki/%C5%9Eim%C5%9Fek%20ve%20y%C4%B1ld%C4%B1r%C4%B1m",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Güneş paneli": {
+    "file": "gunes_paneli.jpg",
+    "source": "https://tr.wikipedia.org/wiki/G%C3%BCne%C5%9F%20paneli",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Düğüm": {
+    "file": "dugum.jpg",
+    "source": "https://tr.wikipedia.org/wiki/D%C3%BC%C4%9F%C3%BCm",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Çadır": {
+    "file": "cadir.jpg",
+    "source": "https://tr.wikipedia.org/wiki/%C3%87ad%C4%B1r",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Su döngüsü": {
+    "file": "su_dongusu.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Su%20d%C3%B6ng%C3%BCs%C3%BC",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Telsiz": {
+    "file": "telsiz.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Telsiz",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Pusula nasıl kullanılır": {
+    "file": "pusula.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Pusula",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Harita nasıl okunur": {
+    "file": "harita.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Harita",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Kutup Yıldızı ile yön bulma": {
+    "file": "kutup_yildizi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kutup%20Y%C4%B1ld%C4%B1z%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Temel düğümler ve ip kullanımı": {
+    "file": "dugum.jpg",
+    "source": "https://tr.wikipedia.org/wiki/D%C3%BC%C4%9F%C3%BCm",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Barınak kurma ve ısı koruma": {
+    "file": "cadir.jpg",
+    "source": "https://tr.wikipedia.org/wiki/%C3%87ad%C4%B1r",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Pil ve güneş paneli ile enerji yönetimi": {
+    "file": "gunes_paneli.jpg",
+    "source": "https://tr.wikipedia.org/wiki/G%C3%BCne%C5%9F%20paneli",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sismoloji": {
+    "file": "sismometre.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Sismometre",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Deprem": {
+    "file": "levha_tektonigi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Levha%20tektoni%C4%9Fi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Volkanoloji": {
+    "file": "wm_c298e68a8e.png",
+    "source": "https://tr.wikipedia.org/wiki/Volkanoloji",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Jeomorfoloji": {
+    "file": "wm_b2ae8962d3.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Jeomorfoloji",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Tortul kayaçlar": {
+    "file": "wm_887f358484.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Tortul%20kaya%C3%A7lar",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Meteoroloji": {
+    "file": "wm_a9ddb56655.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Meteoroloji",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "İklim bilimi": {
+    "file": "wm_e047ea65e4.jpg",
+    "source": "https://tr.wikipedia.org/wiki/%C4%B0klim%20bilimi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Atmosfer": {
+    "file": "wm_088da3261e.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Atmosfer",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Bulut": {
+    "file": "wm_d832a3d138.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Bulut",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Yağış": {
+    "file": "wm_e72e1d0d74.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Ya%C4%9F%C4%B1%C5%9F",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Nem": {
+    "file": "wm_2319ab6243.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Nem",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Atmosfer basıncı": {
+    "file": "wm_ccc9e2e18b.png",
+    "source": "https://tr.wikipedia.org/wiki/Atmosfer%20bas%C4%B1nc%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Barometre": {
+    "file": "wm_194ed29f55.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Barometre",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Anemometre": {
+    "file": "wm_32d970b564.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Anemometre",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Kartografya": {
+    "file": "wm_e1a1ea5783.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kartografya",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Coğrafi koordinat sistemi": {
+    "file": "wm_09a832953c.png",
+    "source": "https://tr.wikipedia.org/wiki/Co%C4%9Frafi%20koordinat%20sistemi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Enlem": {
+    "file": "wm_883348b9c7.png",
+    "source": "https://tr.wikipedia.org/wiki/Enlem",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Boylam": {
+    "file": "wm_6c996a7673.png",
+    "source": "https://tr.wikipedia.org/wiki/Boylam",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Râkım": {
+    "file": "wm_9481648eb5.png",
+    "source": "https://tr.wikipedia.org/wiki/R%C3%A2k%C4%B1m",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "GPS": {
+    "file": "wm_1776fa32f2.png",
+    "source": "https://tr.wikipedia.org/wiki/GPS",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Coğrafi bilgi sistemi": {
+    "file": "wm_d9bec0f8e7.png",
+    "source": "https://tr.wikipedia.org/wiki/Co%C4%9Frafi%20bilgi%20sistemi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Frekans modülasyonu": {
+    "file": "wm_a409d891ca.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Frekans%20mod%C3%BClasyonu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Haberleşme uydusu": {
+    "file": "wm_27a2abf1f9.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Haberle%C5%9Fme%20uydusu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Telekomünikasyon": {
+    "file": "wm_2c31846813.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Telekom%C3%BCnikasyon",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Mors alfabesi": {
+    "file": "wm_0f8423cd54.png",
+    "source": "https://tr.wikipedia.org/wiki/Mors%20alfabesi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Su kirliliği": {
+    "file": "wm_ef5d4ca6d8.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Su%20kirlili%C4%9Fi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Yer altı suyu": {
+    "file": "wm_56b5bb458e.png",
+    "source": "https://tr.wikipedia.org/wiki/Yer%20alt%C4%B1%20suyu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Su bilimi": {
+    "file": "wm_70ef55da0e.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Su%20bilimi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sulak alan": {
+    "file": "wm_f32b823059.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Sulak%20alan",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Yenilenebilir enerji": {
+    "file": "wm_4db6ff296c.png",
+    "source": "https://tr.wikipedia.org/wiki/Yenilenebilir%20enerji",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Fotovoltaik": {
+    "file": "wm_3772ce43b0.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Fotovoltaik",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Transformatör": {
+    "file": "wm_fc9b40d96d.png",
+    "source": "https://tr.wikipedia.org/wiki/Transformat%C3%B6r",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Pil": {
+    "file": "wm_1eea65b545.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Pil",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Makara": {
+    "file": "wm_26f13c3af6.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Makara",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Fırtına": {
+    "file": "wm_acf7bca671.jpg",
+    "source": "https://tr.wikipedia.org/wiki/F%C4%B1rt%C4%B1na",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Tropikal siklon": {
+    "file": "wm_43303c8ace.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Tropikal%20siklon",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Kuraklık": {
+    "file": "wm_d702f29797.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kurakl%C4%B1k",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Topoğrafya": {
+    "file": "wm_5246da48d9.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Topo%C4%9Frafya",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Seyir": {
+    "file": "wm_2a8043c9d2.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Seyir",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Hayatta kalma": {
+    "file": "wm_712c01739d.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Hayatta%20kalma",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Radyo": {
+    "file": "wm_ea1ea32805.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Radyo",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Radyo dalgaları": {
+    "file": "wm_d59ad565c8.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Radyo%20dalgalar%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Uydu telefonu": {
+    "file": "wm_775ec3fe5a.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Uydu%20telefonu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Amatör telsizcilik": {
+    "file": "wm_4bc2e7db74.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Amat%C3%B6r%20telsizcilik",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Yağmur suyu hasadı": {
+    "file": "wm_aa87d4e510.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Ya%C4%9Fmur%20suyu%20hasad%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Su arıtma": {
+    "file": "wm_1d1f72da02.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Su%20ar%C4%B1tma",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "İçme suyu": {
+    "file": "wm_915b0361d0.png",
+    "source": "https://tr.wikipedia.org/wiki/%C4%B0%C3%A7me%20suyu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sanitasyon": {
+    "file": "wm_20e925242d.png",
+    "source": "https://tr.wikipedia.org/wiki/Sanitasyon",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Dezenfektan": {
+    "file": "wm_a43a11f66a.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Dezenfektan",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Hijyen": {
+    "file": "wm_872ba55ee4.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Hijyen",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Elektrik üreteci": {
+    "file": "wm_d16e3b2443.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Elektrik%20%C3%BCreteci",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Orman yangını": {
+    "file": "wm_53801a5af1.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Orman%20yang%C4%B1n%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Kar fırtınası": {
+    "file": "wm_8bb4f45a68.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kar%20f%C4%B1rt%C4%B1nas%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Dolu": {
+    "file": "wm_0ecf2ef678.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Dolu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Uyku tulumu": {
+    "file": "wm_f484e4e6ea.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Uyku%20tulumu",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "El feneri": {
+    "file": "wm_22739c52e8.jpg",
+    "source": "https://tr.wikipedia.org/wiki/El%20feneri",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Düdük": {
+    "file": "wm_a1353ad080.jpg",
+    "source": "https://tr.wikipedia.org/wiki/D%C3%BCd%C3%BCk",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Yangın söndürücü": {
+    "file": "wm_9dd33a4c02.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Yang%C4%B1n%20s%C3%B6nd%C3%BCr%C3%BCc%C3%BC",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Gaz maskesi": {
+    "file": "wm_f1969ebf89.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Gaz%20maskesi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sedye": {
+    "file": "wm_e06560ac86.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Sedye",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "İşaret fişeği": {
+    "file": "wm_af5ccb0bc9.jpg",
+    "source": "https://tr.wikipedia.org/wiki/%C4%B0%C5%9Faret%20fi%C5%9Fe%C4%9Fi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Afet ve Acil Durum Yönetimi Başkanlığı": {
+    "file": "wm_fef459ae68.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Afet%20ve%20Acil%20Durum%20Y%C3%B6netimi%20Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Türk Kızılay": {
+    "file": "wm_d6b9e4825f.jpg",
+    "source": "https://tr.wikipedia.org/wiki/T%C3%BCrk%20K%C4%B1z%C4%B1lay",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Filtreleme": {
+    "file": "wm_ca22fa95b4.png",
+    "source": "https://tr.wikipedia.org/wiki/Filtreleme",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Sabun": {
+    "file": "wm_7d0ad55792.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Sabun",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "El yıkama": {
+    "file": "wm_4bf4885c43.jpg",
+    "source": "https://tr.wikipedia.org/wiki/El%20y%C4%B1kama",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Gıda güvenliği": {
+    "file": "wm_d2950cf088.png",
+    "source": "https://tr.wikipedia.org/wiki/G%C4%B1da%20g%C3%BCvenli%C4%9Fi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Doğada pusulasız yön bulma": {
+    "file": "kutup_yildizi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kutup%20Y%C4%B1ld%C4%B1z%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Su arıtma ve kaynatma rehberi": {
+    "file": "wm_1d1f72da02.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Su%20ar%C4%B1tma",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Afet çantası kontrol listesi": {
+    "file": "wm_22739c52e8.jpg",
+    "source": "https://tr.wikipedia.org/wiki/El%20feneri",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Acil durumda sinyal verme ve haberleşme": {
+    "file": "wm_a1353ad080.jpg",
+    "source": "https://tr.wikipedia.org/wiki/D%C3%BCd%C3%BCk",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Ateş yakma ve güvenlik kuralları": {
+    "file": "wm_53801a5af1.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Orman%20yang%C4%B1n%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Gece gökyüzü ve temel astronomi": {
+    "file": "kutup_yildizi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Kutup%20Y%C4%B1ld%C4%B1z%C4%B1",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Afet sonrası ev ve yapı kontrolü": {
+    "file": "levha_tektonigi.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Levha%20tektoni%C4%9Fi",
+    "license": "Wikimedia Commons / Vikipedi"
+  },
+  "Kimyasal ve duman güvenliği temelleri": {
+    "file": "wm_f1969ebf89.jpg",
+    "source": "https://tr.wikipedia.org/wiki/Gaz%20maskesi",
+    "license": "Wikimedia Commons / Vikipedi"
+  }
+}

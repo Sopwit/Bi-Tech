@@ -38,6 +38,7 @@ TOPICS = (
     ("earth-processes", "Yer bilimleri", "disasters", "", ()),
     ("weather", "Hava ve iklim", "disasters", "", ()),
     ("navigation", "Harita ve yön bulma", "survival", "", ()),
+    ("shelter-gear", "Barınma ve ekipman", "survival", "", ()),
     ("radio", "Radyo ve haberleşme", "communication", "", ()),
     ("water-environment", "Su ve çevre", "hygiene", "", ()),
 )

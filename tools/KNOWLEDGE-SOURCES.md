@@ -24,14 +24,16 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 | --- | ---: | ---: |
 | İlk yardım | 0 | 3 |
 | Doğal afetler | 31 | 0 |
-| Hayatta kalma | 21 | 0 |
-| Genel güvenlik | 0 | 2 |
-| Afet hazırlığı | 0 | 3 |
-| İletişim | 14 | 0 |
-| Hijyen ve sanitasyon | 20 | 0 |
-| Temel teknik bilgiler | 61 | 0 |
+| Hayatta kalma | 28 | 0 |
+| Genel güvenlik | 3 | 2 |
+| Afet hazırlığı | 2 | 3 |
+| İletişim | 15 | 0 |
+| Hijyen ve sanitasyon | 22 | 0 |
+| Temel teknik bilgiler | 62 | 0 |
 
-Güncel SQLite paketi 55 OpenStax kavram özeti, 92 Türkçe Vikipedi girişi ve 8 resmî kurum bağlantısını (toplam 155 kayıt, 159 pasaj, 126 kaynak) içerir. Böylece afet, hayatta kalma ve hijyenin yanı sıra temel fizik, biyoloji, enerji, iletişim ve yer bilimleri de çevrim dışı olarak aranabilir.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 92 Türkçe Vikipedi girişi, 16 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`) ve 8 resmî kurum bağlantısını (toplam **171 kayıt**, **206 pasaj**, **142 kaynak**) içerir. `Hayatta kalma` ana kategorisi `Harita ve yön bulma` (17) ve `Barınma ve ekipman` (11) alt kategorilerine ayrılmıştır.
+
+Önerilen cihaz içi model: `unsloth/Qwen3-1.7B-GGUF` (`Qwen3-1.7B-Q4_K_M.gguf`, `1_107_409_472` bayt, SHA-256: `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`). Önceki `Qwen3-0.6B-Q4_K_M` dosyası geriye dönük uyumluluk için desteklenmeye devam eder.
 
 AFAD, Türk Kızılay ve Sağlık Bakanlığı için sekiz kurum kaydı `institutional-sources.json` dosyasındadır. Uygulama kısa Bi-Tech açıklaması ve resmî bağlantıyı saklar. Kurum sayfasının metni kopyalanmaz, kaynak dizini kayıtları RAG adaylarına girmez ve resmî sayfaları açmak internet gerektirir. [AFAD ilk yardım dizini](https://www.afad.gov.tr/ilk-yardim), [Türk Kızılay eğitim merkezleri](https://ilkyardim.org.tr/ilk-yardim-egitim-merkezleri.html), [Sağlık Bakanlığı eğitim duyurusu](https://corumism.saglik.gov.tr/TR-380898/ilk-yardim-egitimlerimiz-devam-ediyor---ilk-yardim-hayat-kurtarir.html)
 
