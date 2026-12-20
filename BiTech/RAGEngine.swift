@@ -48,12 +48,13 @@ enum RAGEngine {
         _ query: String,
         useAI: Bool,
         categoryID: String?,
+        history: String? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> Answer {
         try await answer(
             query, useAI: useAI, categoryID: categoryID, store: .shared,
             generate: { query, evidence in
-                try await ModelStorage.shared.generateAnswer(query: query, evidence: evidence)
+                try await ModelStorage.shared.generateAnswer(query: query, evidence: evidence, history: history)
             },
             generateOpen: { query, context in
                 try await ModelStorage.shared.generateOpenAnswer(query: query, context: context, onPartial: onPartial)

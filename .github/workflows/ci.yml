@@ -39,8 +39,8 @@ jobs:
           assert db.execute("SELECT count(*) FROM articles WHERE record_type = 'directory'").fetchone()[0] == 8
           assert db.execute("SELECT count(*) FROM articles").fetchone()[0] == 603
           assert db.execute("SELECT count(*) FROM articles WHERE category_id = 'stories'").fetchone()[0] == 11
-          assert db.execute("SELECT count(*) FROM chunks").fetchone()[0] == 718
-          assert db.execute("SELECT count(*) FROM chunks_fts").fetchone()[0] == 681
+          assert db.execute("SELECT count(*) FROM chunks").fetchone()[0] == 719
+          assert db.execute("SELECT count(*) FROM chunks_fts").fetchone()[0] == 682
           assert db.execute("SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid JOIN articles a ON a.id = c.article_id WHERE a.category_id = 'stories'").fetchone()[0] == 0
           assert db.execute("SELECT count(*) FROM sources").fetchone()[0] == 574
           assert db.execute("SELECT count(*) FROM emergency_cards").fetchone()[0] == 0

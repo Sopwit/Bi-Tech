@@ -1112,6 +1112,12 @@ final class AssistantSession: ObservableObject {
     func send(_ raw: String, useAI: Bool, categoryID: String?) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isGenerating, !term.isEmpty else { return }
+        let recentUserTurns = messages
+            .filter { $0.role == .user }
+            .suffix(2)
+            .map { "- \($0.text)" }
+            .joined(separator: "\n")
+        let history = recentUserTurns.isEmpty ? nil : recentUserTurns
         streamingText = ""
         isGenerating = true
         messages.append(ChatMessage(role: .user, text: term))
@@ -1128,6 +1134,7 @@ final class AssistantSession: ObservableObject {
                     term,
                     useAI: useAI,
                     categoryID: categoryID,
+                    history: history,
                     onPartial: { [weak self] partial in
                         Task { @MainActor [weak self] in
                             if let self, self.isGenerating {

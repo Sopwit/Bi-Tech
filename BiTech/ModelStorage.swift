@@ -81,10 +81,14 @@ actor ModelStorage {
         return InstalledModel(bytes: bytes, sha256: digest)
     }
 
-    func generateAnswer(query: String, evidence: [GroundedClaim]) throws -> [GroundedClaim]? {
+    func generateAnswer(
+        query: String,
+        evidence: [GroundedClaim],
+        history: String? = nil
+    ) throws -> [GroundedClaim]? {
         let url = try directory().appendingPathComponent("active.gguf")
         guard FileManager.default.fileExists(atPath: url.path) else { throw SelectionError.missingModel }
-        return try InferenceEngine.generateAnswer(modelURL: url, query: query, evidence: evidence)
+        return try InferenceEngine.generateAnswer(modelURL: url, query: query, evidence: evidence, history: history)
     }
 
     func generateOpenAnswer(

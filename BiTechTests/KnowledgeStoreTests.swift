@@ -18,8 +18,8 @@ final class KnowledgeStoreTests: XCTestCase {
             "SELECT count(*) FROM articles WHERE record_type = 'directory'", on: url
         ), 8)
         XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 603)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 718)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 681)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 719)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 682)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid JOIN articles a ON a.id = c.article_id WHERE a.category_id = 'stories'",
             on: url
@@ -54,7 +54,7 @@ final class KnowledgeStoreTests: XCTestCase {
                 XCTAssertFalse(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 count += 1
             }
-            XCTAssertEqual(count, 718)
+            XCTAssertEqual(count, 719)
         }
     }
 

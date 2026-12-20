@@ -94,9 +94,22 @@ actor KnowledgeStore {
         "sına", "sine", "suna", "süne", "sında", "sinde", "sunda", "sünde",
         "nın", "nin", "nun", "nün", "dan", "den", "tan", "ten",
         "yla", "yle", "lar", "ler", "lık", "lik", "luk", "lük",
+        "cam", "cem", "acağım", "eceğim",
         "yı", "yi", "yu", "yü", "ya", "ye", "da", "de", "ta", "te",
         "ın", "in", "un", "ün", "na", "ne", "la", "le", "ı", "i", "u", "ü", "a", "e"
     ]
+
+    private static let howToMarkers: [String] = [
+        "nasıl", "yakcam", "yakacağım", "yapcam", "yapacağım",
+        "kurcam", "kuracağım", "kullancam", "kullanacağım",
+        "yaparım", "yakarım", "kurarım", "kullanırım",
+        "tarif", "adım adım"
+    ]
+
+    private static func isHowToQuery(_ text: String) -> Bool {
+        let lower = text.lowercased(with: Locale(identifier: "tr"))
+        return howToMarkers.contains(where: { lower.contains($0) })
+    }
 
     private static func turkishStem(_ token: Substring) -> String {
         var word = String(token)
@@ -329,6 +342,17 @@ actor KnowledgeStore {
         let available = passages
             ? "a.risk = 'general' AND a.record_type = 'article' AND a.category_id != 'stories'"
             : "(a.risk = 'general' OR a.record_type = 'directory')"
+        let howTo = Self.isHowToQuery(trimmed)
+        let orderClause = howTo
+            ? """
+                ORDER BY CASE WHEN s.license = 'Bi-Tech Özgün Rehber (uzman onaylı değildir)' THEN 0 ELSE 1 END,
+                         CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+                         bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
+                """
+            : """
+                ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+                         bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
+                """
         let sql: String
         if words.isEmpty {
             sql = """
@@ -357,8 +381,7 @@ actor KnowledgeStore {
                 LEFT JOIN categories parent ON parent.id = category.parent_id
                 WHERE chunks_fts MATCH ?2 AND \(available) AND a.review_status = 'editorial'
                   AND (?1 IS NULL OR category.id = ?1 OR category.parent_id = ?1)
-                ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
-                         bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
+                \(orderClause)
                 """
         }
 
