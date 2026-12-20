@@ -915,6 +915,7 @@ private struct LibraryAsyncImage: View {
 
 private struct ArticleDetailView: View {
     let article: Article
+    @State private var sections: [ArticleSection]?
 
     var body: some View {
         let imageEntry = LibraryImageStore.entry(for: article.title)
@@ -936,7 +937,21 @@ private struct ArticleDetailView: View {
                 }
             }
 
-            Section {
+            if let sections, sections.count > 1, article.passage == nil {
+                ForEach(sections) { section in
+                    Section {
+                        Text(section.text)
+                            .font(.body)
+                            .lineSpacing(4)
+                            .textSelection(.enabled)
+                    } header: {
+                        if section.title != article.title {
+                            Text(section.title)
+                        }
+                    }
+                }
+            } else {
+                Section {
                 if article.isSourceDirectory {
                     Label("Resmî kurum kaynağı", systemImage: "building.columns")
                         .font(.caption.weight(.semibold))
@@ -950,6 +965,7 @@ private struct ArticleDetailView: View {
                     Text("Bu kayıt kurumun resmî sayfasına yönlendirir. Ayrıntılı içerik için aşağıdaki bağlantıyı açın; internet bağlantısı gerekir.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
                 }
             }
 
@@ -990,6 +1006,10 @@ private struct ArticleDetailView: View {
         }
         .navigationTitle(article.isSourceDirectory ? directoryTopic(article.title) : article.title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: article.id) {
+            guard !article.isSourceDirectory, article.passage == nil else { return }
+            sections = try? await KnowledgeStore.shared.sections(articleID: article.articleID)
+        }
     }
 }
 
@@ -1098,11 +1118,29 @@ final class AssistantSession: ObservableObject {
     @Published var messages: [ChatMessage] = []
     @Published var isGenerating = false
     private var request: Task<Void, Never>?
+    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+
+    private func beginBackgroundWork() {
+        endBackgroundWork()
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "BiTechAssistantGeneration") { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.cancel()
+            }
+        }
+    }
+
+    private func endBackgroundWork() {
+        guard backgroundTaskID != .invalid else { return }
+        let id = backgroundTaskID
+        backgroundTaskID = .invalid
+        UIApplication.shared.endBackgroundTask(id)
+    }
 
     func cancel() {
         request?.cancel()
         request = nil
         isGenerating = false
+        endBackgroundWork()
     }
 
     func reset() {
@@ -1126,12 +1164,14 @@ final class AssistantSession: ObservableObject {
             .joined(separator: "\n")
         let history = recentTurns.isEmpty ? nil : recentTurns
         isGenerating = true
+        beginBackgroundWork()
         messages.append(ChatMessage(role: .user, text: term))
         request = Task { @MainActor [weak self] in
             defer {
                 if let self, !Task.isCancelled {
                     self.request = nil
                     self.isGenerating = false
+                    self.endBackgroundWork()
                 }
             }
             do {
@@ -1231,9 +1271,6 @@ struct AssistantView: View {
             session.cancel()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-            session.cancel()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             session.cancel()
         }
         .onReceive(NotificationCenter.default.publisher(for: ModelStorage.stateChangedNotification)) { note in
@@ -1380,11 +1417,22 @@ struct AssistantView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let first = answer.sources.first {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(first.title).font(.subheadline.weight(.semibold))
-                    Text(first.text)
-                        .font(.body)
-                        .textSelection(.enabled)
+                    if answer.guideSections.isEmpty {
+                        Text(first.text)
+                            .font(.body)
+                            .textSelection(.enabled)
+                    } else {
+                        ForEach(answer.guideSections) { section in
+                            Text(section.title)
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityAddTraits(.isHeader)
+                            Text(section.text)
+                                .font(.body)
+                                .textSelection(.enabled)
+                        }
+                    }
                 }
             }
             if !answer.sources.isEmpty {
