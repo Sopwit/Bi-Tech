@@ -53,10 +53,19 @@ actor ModelStorage {
         return try InferenceEngine.generateAnswer(modelURL: url, query: query, evidence: evidence)
     }
 
-    func generateOpenAnswer(query: String, context: [Article] = []) throws -> String? {
+    func generateOpenAnswer(
+        query: String,
+        context: [Article] = [],
+        onPartial: (@Sendable (String) -> Void)? = nil
+    ) throws -> String? {
         let url = try directory().appendingPathComponent("active.gguf")
         guard FileManager.default.fileExists(atPath: url.path) else { throw SelectionError.missingModel }
-        return try InferenceEngine.generateOpenAnswer(modelURL: url, query: query, context: context)
+        return try InferenceEngine.generateOpenAnswer(
+            modelURL: url,
+            query: query,
+            context: context,
+            onPartial: onPartial
+        )
     }
 
     func remove() throws {
@@ -87,7 +96,8 @@ actor ModelStorage {
 
         let directory = try directory()
         let capacity = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        if let available = capacity.volumeAvailableCapacityForImportantUsage, available < Int64(fileSize) {
+        if let available = capacity.volumeAvailableCapacityForImportantUsage,
+           available < Int64(fileSize) * 2 {
             throw ImportError.insufficientSpace
         }
 

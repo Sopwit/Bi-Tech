@@ -28,7 +28,12 @@ enum InferenceEngine {
         }
     }
 
-    static func generateOpenAnswer(modelURL: URL, query: String, context: [Article] = []) throws -> String? {
+    static func generateOpenAnswer(
+        modelURL: URL,
+        query: String,
+        context: [Article] = [],
+        onPartial: (@Sendable (String) -> Void)? = nil
+    ) throws -> String? {
         try withLoadedModel(modelURL: modelURL) { model, settings in
             let question = String(query.prefix(512))
             let referenceBlock = context.prefix(3).map { item in
@@ -48,7 +53,8 @@ enum InferenceEngine {
                     """,
                 user: userPrompt,
                 outputLimit: 360,
-                deterministic: false
+                deterministic: false,
+                onPartial: onPartial
             )
             let cleaned = output
                 .replacingOccurrences(of: "<think>", with: "")
@@ -154,7 +160,12 @@ enum InferenceEngine {
             outputLimit: 8
         )
         traceCompass(query, stage: "verdict", output: verdict)
-        return verdict.trimmingCharacters(in: .whitespacesAndNewlines) == "EVET" ? proposed : nil
+        let cleanedVerdict = verdict
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            .uppercased(with: Locale(identifier: "tr"))
+            .split(whereSeparator: \.isWhitespace)
+            .first
+        return cleanedVerdict == "EVET" ? proposed : nil
     }
 
     private static func traceCompass(_ query: String, stage: String, output: String) {
@@ -194,7 +205,11 @@ enum InferenceEngine {
 
     private static func numbers(in text: String) -> Set<String> {
         let pattern = #/[+−-]?\d+(?:[.,]\d+)*/#
-        return Set(text.matches(of: pattern).map { String($0.0) })
+        return Set(text.matches(of: pattern).map {
+            String($0.0)
+                .replacingOccurrences(of: "−", with: "-")
+                .replacingOccurrences(of: ",", with: ".")
+        })
     }
 
     private static func complete(
@@ -203,7 +218,8 @@ enum InferenceEngine {
         instruction: String,
         user: String,
         outputLimit: Int,
-        deterministic: Bool = true
+        deterministic: Bool = true,
+        onPartial: (@Sendable (String) -> Void)? = nil
     ) throws -> String {
         guard let vocabulary = llama_model_get_vocab(model) else { throw Failure.model }
         guard let context = llama_init_from_model(model, settings) else { throw Failure.context }
@@ -265,6 +281,7 @@ enum InferenceEngine {
         }
 
         var output = [UInt8]()
+        var step = 0
         for _ in 0..<outputLimit {
             try Task.checkCancellation()
             var token = llama_sampler_sample(sampler, context, -1)
@@ -275,6 +292,16 @@ enum InferenceEngine {
             }
             guard size >= 0 else { throw Failure.tokenOutput }
             output.append(contentsOf: piece.prefix(Int(size)).map { UInt8(bitPattern: $0) })
+            step += 1
+            if let onPartial, step % 2 == 0 {
+                let partial = String(decoding: output, as: UTF8.self)
+                    .replacingOccurrences(of: "<think>", with: "")
+                    .replacingOccurrences(of: "</think>", with: "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !partial.isEmpty {
+                    onPartial(partial)
+                }
+            }
             let result = withUnsafeMutablePointer(to: &token) {
                 llama_decode(context, llama_batch_get_one($0, 1))
             }

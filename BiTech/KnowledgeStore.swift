@@ -179,6 +179,29 @@ actor KnowledgeStore {
         return categories
     }
 
+    func databaseMetadata() throws -> [String: String] {
+        let database = try openDatabase()
+        defer { sqlite3_close(database) }
+
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, "SELECT key, value FROM db_metadata", -1, &statement, nil) == SQLITE_OK else {
+            return [:]
+        }
+
+        var metadata: [String: String] = [:]
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            try Task.checkCancellation()
+            if let key = sqlite3_column_text(statement, 0),
+               let value = sqlite3_column_text(statement, 1) {
+                metadata[String(cString: key)] = String(cString: value)
+            }
+            result = sqlite3_step(statement)
+        }
+        return metadata
+    }
+
     func approvedEmergencyCards(region: String) throws -> [EmergencyCard] {
         let database = try openDatabase()
         defer { sqlite3_close(database) }
@@ -224,6 +247,52 @@ actor KnowledgeStore {
         return cards
     }
 
+    func suggestedPrompts(categoryID: String? = nil, limit: Int = 3) throws -> [String] {
+        let database = try openDatabase()
+        defer { sqlite3_close(database) }
+
+        let sql = """
+            SELECT a.title
+            FROM articles a
+            JOIN categories c ON c.id = a.category_id
+            WHERE a.record_type = 'article' AND a.review_status = 'editorial'
+              AND (?1 IS NULL OR c.id = ?1 OR c.parent_id = ?1)
+            ORDER BY RANDOM()
+            LIMIT ?2
+            """
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        if let categoryID,
+           sqlite3_bind_text(statement, 1, categoryID, -1, transient) != SQLITE_OK {
+            throw StoreError.queryFailed
+        }
+        guard sqlite3_bind_int(statement, 2, Int32(max(1, limit))) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+
+        var prompts: [String] = []
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            try Task.checkCancellation()
+            if let bytes = sqlite3_column_text(statement, 0) {
+                let title = String(cString: bytes)
+                let lowered = title.lowercased(with: Locale(identifier: "tr"))
+                if lowered.contains("nasıl") || lowered.contains("sonrası") || lowered.contains("kuralı") || lowered.contains("listesi") || lowered.contains("rehberi") || lowered.contains("senaryosu") {
+                    prompts.append(title)
+                } else {
+                    prompts.append("\(title) nedir?")
+                }
+            }
+            result = sqlite3_step(statement)
+        }
+        guard result == SQLITE_DONE else { throw StoreError.queryFailed }
+        return prompts
+    }
+
     func search(_ input: String, categoryID: String? = nil) throws -> [Article] {
         try search(input, categoryID: categoryID, passages: false)
     }
@@ -255,7 +324,7 @@ actor KnowledgeStore {
                 LEFT JOIN categories parent ON parent.id = category.parent_id
                 WHERE \(available) AND a.review_status = 'editorial'
                   AND (?1 IS NULL OR category.id = ?1 OR category.parent_id = ?1)
-                ORDER BY CASE a.record_type WHEN 'directory' THEN 0 ELSE 1 END, a.id LIMIT 100
+                ORDER BY CASE a.record_type WHEN 'directory' THEN 0 ELSE 1 END, a.id LIMIT 1000
                 """
         } else {
             sql = """
@@ -393,14 +462,14 @@ actor KnowledgeStore {
             guard !source.isSourceDirectory, let passage = source.passage, source.sourceURL?.scheme == "https",
                   sqlite3_reset(statement) == SQLITE_OK,
                   sqlite3_bind_int64(statement, 1, passage.id) == SQLITE_OK,
-                  sqlite3_bind_int64(statement, 2, source.articleID) == SQLITE_OK else { return nil }
+                  sqlite3_bind_int64(statement, 2, source.articleID) == SQLITE_OK else { continue }
 
             let result = sqlite3_step(statement)
-            if result == SQLITE_DONE { return nil }
+            if result == SQLITE_DONE { continue }
             guard result == SQLITE_ROW else { throw StoreError.queryFailed }
             guard let body = sqlite3_column_text(statement, 0),
                   let hash = sqlite3_column_text(statement, 1),
-                  let section = sqlite3_column_text(statement, 2) else { return nil }
+                  let section = sqlite3_column_text(statement, 2) else { continue }
             let authoritativeText = String(cString: body)
             let digest = SHA256.hash(data: Data(authoritativeText.utf8))
                 .map { String(format: "%02x", $0) }.joined()
@@ -408,7 +477,7 @@ actor KnowledgeStore {
                   digest == String(cString: hash), passage.section == String(cString: section),
                   passage.ordinal == Int(sqlite3_column_int64(statement, 3)),
                   let claim = Self.extractClaim(from: authoritativeText, queryWords: queryWords),
-                  authoritativeText.range(of: claim, options: .literal) != nil else { return nil }
+                  authoritativeText.range(of: claim, options: .literal) != nil else { continue }
             if seenText.insert(claim).inserted {
                 claims.append(GroundedClaim(text: claim, source: source))
             }
@@ -444,6 +513,13 @@ actor KnowledgeStore {
             end = sentence.upperBound
             return true
         }
-        return end == paragraph.startIndex ? nil : String(paragraph[..<end])
+        if end != paragraph.startIndex {
+            return String(paragraph[..<end])
+        }
+        let capped = paragraph.prefix(760)
+        if let lastSpace = capped.lastIndex(of: " "), lastSpace > capped.startIndex {
+            return String(capped[..<lastSpace])
+        }
+        return String(capped)
     }
 }
