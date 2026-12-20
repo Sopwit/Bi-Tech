@@ -20,7 +20,7 @@ QUESTION_WORDS = {
     "da", "de", "ta", "te", "ya", "veya", "ama", "fakat", "en", "çok", "daha", "hangi",
     "hangisi", "nerede", "nereden", "kim", "neden", "niye", "niçin", "bulunur",
     "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum",
-    "sadece", "yalnızca", "şimdi", "yapmalıyım", "bulabilirim", "almalıyım", "koymalıyım",
+    "sadece", "yalnızca", "şimdi", "yapmalıyım", "bulabilirim", "almalıyım", "koymalıyım", "ayrıca",
 }
 
 
@@ -70,13 +70,39 @@ def turkish_stem(word):
     return word
 
 
-def run_search(database, sql, category_id, expression, normalized_query, how_to):
-    rows = database.execute(sql, (category_id, expression, normalized_query, how_to))
+GUIDE_QUESTIONS = (
+    ('Sınırlar ve yardım', ('hangi durumlarda yapılmaz', 'ne zaman yapılmaz', 'ne zaman yardım almalıyım', 'ne zaman doktora gidilir')),
+    ('Süre ve takip', ('ne kadar süre kalır', 'ne kadar süreyle', 'ne kadar kalmalı', 'ne kadar sürer', 'kaç dakika sürer', 'kaç gün sürer', 'kaç saat sürer', 'ne zaman değiştirilir', 'ne sıklıkla', 'ne sıklıkta', 'kaç günde bir', 'kaç günde')),
+    ('Hangi durumlarda kullanılır?', ('hangi durumlarda yapılır', 'hangi durumlarda kullanılır', 'hangi konularda yapılır', 'hangi konular da yapılır', 'hangi konularda kullanılır', 'ne zaman kullanılır', 'ne zaman yapılır', 'hangi durumlarda')),
+    ('Ne işe yarar?', ('ne işe yarar', 'neden kullanılır', 'neden yapılır', 'ne için kullanılır', 'amacı nedir', 'nedir')),
+    ('Nasıl uygulanır?', ('nasıl uygulanır', 'nasıl yapılır', 'nasıl')),
+)
+
+
+def guide_query(query):
+    topic = " " + " ".join(re.findall(r"[^\W_]+", turkish_lower(query), re.UNICODE)) + " "
+    headings = []
+    for heading, phrases in GUIDE_QUESTIONS:
+        found = False
+        for phrase in phrases:
+            pattern = f" {phrase} "
+            if pattern in topic:
+                topic = topic.replace(pattern, " ")
+                found = True
+        if found:
+            headings.append(heading)
+    return topic.strip(), headings
+
+
+def run_search(database, sql, category_id, expression, normalized_query, how_to, preferred_section):
+    rows = database.execute(sql, (category_id, expression, normalized_query, how_to, preferred_section))
     return [row[0] for row in rows]
 
 
 def search_passages(database, query, category_id=None):
-    words = search_words(query.strip()[:128])[:12]
+    topic, headings = guide_query(query)
+    preferred_section = headings[0] if headings else None
+    words = search_words(topic[:128])[:12]
     if not words:
         return []
     normalized_query = " ".join(words)
@@ -99,18 +125,19 @@ def search_passages(database, query, category_id=None):
           AND (?1 IS NULL OR cat.id = ?1 OR cat.parent_id = ?1)
         ORDER BY CASE WHEN ?4 AND s.license = 'Bi-Tech Özgün Rehber (uzman onaylı değildir)' THEN 0 ELSE 1 END,
                  CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+                 CASE WHEN c.section = ?5 THEN 0 ELSE 1 END,
                  bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
         LIMIT 5
         """
     strict = " AND ".join(f'"{word}"' for word in words)
-    exact_matches = run_search(database, sql, category_id, strict, normalized_query, how_to)
+    exact_matches = run_search(database, sql, category_id, strict, normalized_query, how_to, preferred_section)
     if exact_matches:
         return exact_matches
     groups = []
     for term in words:
         stem = turkish_stem(term)
         groups.append(f'"{term}"' if stem == term else f'("{term}" OR "{stem}"*)')
-    return run_search(database, sql, category_id, " AND ".join(groups), normalized_query, how_to)
+    return run_search(database, sql, category_id, " AND ".join(groups), normalized_query, how_to, preferred_section)
 
 
 def evaluate(database_path, cases_path):

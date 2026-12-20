@@ -2,30 +2,39 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
+private enum MainTab: Hashable {
+    case home, assistant, emergency
+}
+
 @main
 struct BiTechApp: App {
     @StateObject private var assistantSession = AssistantSession()
     @AppStorage("localAIEnabled") private var localAIEnabled = true
+    @State private var selectedTab: MainTab = .home
 
     var body: some Scene {
         WindowGroup {
-            TabView {
+            TabView(selection: $selectedTab) {
                 NavigationStack {
-                    HomeView(useAI: $localAIEnabled)
+                    HomeView(useAI: $localAIEnabled, selectedTab: $selectedTab)
                 }
-                .tabItem { Label("Ana Sayfa", systemImage: "house") }
+                .tabItem { Label("Ana Sayfa", systemImage: "house.fill") }
+                .tag(MainTab.home)
 
                 NavigationStack {
                     AssistantView(
-                        useAI: localAIEnabled,
+                        useAI: $localAIEnabled,
                         session: assistantSession
                     )
                 }
-                    .tabItem { Label("Asistan", systemImage: "bubble.left") }
+                .tabItem { Label("Asistan", systemImage: "bubble.left.fill") }
+                .tag(MainTab.assistant)
 
                 NavigationStack { EmergencyView() }
-                    .tabItem { Label("Acil Bilgi", systemImage: "cross.case") }
+                    .tabItem { Label("Acil Bilgi", systemImage: "cross.case.fill") }
+                .tag(MainTab.emergency)
             }
+            .tint(FieldStyle.accent)
             #if DEBUG
             .task {
                 guard ProcessInfo.processInfo.environment["BITECH_COMPASS_DIAGNOSTIC"] == "1" else { return }
@@ -45,50 +54,85 @@ struct BiTechApp: App {
 
 private struct HomeView: View {
     @Binding var useAI: Bool
+    @Binding var selectedTab: MainTab
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var rootCategories: [LibraryCategory] = []
     @State private var loading = true
+    @State private var failed = false
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
+    private var featuredCategories: [LibraryCategory] {
+        let order = ["preparedness", "survival", "communication", "disasters", "first-aid", "safety", "hygiene", "technical"]
+        let known = order.compactMap { id in rootCategories.first { $0.id == id } }
+        let remaining = rootCategories.filter { $0.id != Article.readingCategoryID && !order.contains($0.id) }
+        return known + remaining
+    }
+
+    private var libraryStatus: String {
+        if loading { return "Kütüphane kontrol ediliyor" }
+        if failed { return "Kütüphaneye erişilemiyor" }
+        return rootCategories.isEmpty ? "Kütüphane boş" : "Çevrimdışı kütüphane"
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                NavigationLink {
-                    LibraryView(startWithSearch: true)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        Text("Kütüphanede ara")
-                            .foregroundStyle(.secondary)
-                        Spacer()
+            VStack(alignment: .leading, spacing: 23) {
+                FieldHero(
+                    title: "İnternetsiz bilgiye ulaş",
+                    detail: "Afet hazırlığı ve sahada işine yarayacak bilgiler cihazında.",
+                    status: libraryStatus,
+                    symbol: failed ? "exclamationmark.circle" : "internaldrive"
+                ) {
+                    NavigationLink {
+                        LibraryView(startWithSearch: true)
+                    } label: {
+                        Label("Kütüphanede ara", systemImage: "magnifyingglass")
+                            .font(.headline)
+                            .foregroundStyle(FieldStyle.forest)
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                            .padding(.horizontal, 15)
+                            .background(FieldStyle.mint, in: .rect(cornerRadius: 12))
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(
-                        Color(.secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .buttonStyle(.plain)
+                }
+
+                quickActions
+
+                NavigationLink {
+                    ReadingShelfView()
+                } label: {
+                    FieldRow(
+                        title: "Hikâyeler ve okuma",
+                        detail: rootCategories.first { $0.id == Article.readingCategoryID }.map { "\($0.articleCount) çevrimdışı okuma" },
+                        symbol: "book.closed.fill",
+                        tint: FieldStyle.ochre
                     )
+                    .fieldPanel()
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Kütüphanede ara")
-
-                readingShelfLink
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Kategoriler")
-                        .font(.headline)
-
-                    if loading && rootCategories.isEmpty {
-                        ProgressView()
-                            .frame(maxWidth: .infinity, minHeight: 120)
+                    FieldHeading(title: "Konular")
+                    if failed {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Konular açılamadı", systemImage: "exclamationmark.circle")
+                            Button("Yeniden dene") { Task { await loadCategories() } }
+                                .buttonStyle(.bordered)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fieldPanel()
+                    } else if loading, featuredCategories.isEmpty {
+                        ProgressView("Konular yükleniyor")
+                            .frame(maxWidth: .infinity, minHeight: 92)
+                    } else if featuredCategories.isEmpty {
+                        Text("Bu pakette gösterilecek konu yok.")
+                            .foregroundStyle(.secondary)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 12) {
-                            ForEach(rootCategories.filter { $0.id != Article.readingCategoryID }) { category in
+                        LazyVGrid(columns: [
+                            GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 280 : 151), spacing: 12)
+                        ], alignment: .leading, spacing: 12) {
+                            ForEach(featuredCategories) { category in
                                 NavigationLink {
                                     LibraryView(initialCategoryID: category.id)
                                 } label: {
@@ -100,10 +144,12 @@ private struct HomeView: View {
                     }
                 }
             }
-            .padding(16)
+            .fieldPage()
         }
-        .background(Color(.systemGroupedBackground))
+        .scrollBounceBehavior(.basedOnSize)
+        .background(FieldStyle.canvas)
         .navigationTitle("Bi-Tech")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
@@ -116,90 +162,85 @@ private struct HomeView: View {
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            if rootCategories.isEmpty {
-                loading = true
-            }
-            if let categories = try? await KnowledgeStore.shared.categories(), !Task.isCancelled {
-                rootCategories = categories.filter { $0.parentID == nil }
-            }
-            loading = false
+            await loadCategories()
         }
     }
 
-    private var readingShelfLink: some View {
-        NavigationLink {
-            ReadingShelfView()
+    private var quickActions: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        return layout {
+            quickAction("Asistana sor", symbol: "bubble.left.fill", tint: FieldStyle.accent, target: .assistant)
+            quickAction("Acil Bilgi", symbol: "cross.case.fill", tint: FieldStyle.emergency, target: .emergency)
+        }
+    }
+
+    private func quickAction(_ title: String, symbol: String, tint: Color, target: MainTab) -> some View {
+        Button {
+            selectedTab = target
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "book.closed.fill")
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 46, height: 46)
-                    .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 12))
+            HStack(spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
                     .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Hikâyeler ve okuma")
-                        .font(.system(.headline, design: .serif))
-                        .foregroundStyle(.primary)
-                    if let collection = rootCategories.first(where: { $0.id == Article.readingCategoryID }) {
-                        Text("\(collection.articleCount) okuma")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
             }
-            .padding(16)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
-            .contentShape(.rect(cornerRadius: 16))
+            .frame(minHeight: 48)
+            .padding(.horizontal, 12)
+            .fieldPanel(radius: 13)
+            .contentShape(.rect(cornerRadius: 13))
         }
         .buttonStyle(.plain)
     }
 
+    @ViewBuilder
     private func categoryCard(_ category: LibraryCategory) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: categorySymbol(category.id))
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-            Text(category.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2)
-            Spacer(minLength: 0)
-            Text("\(category.articleCount) kayıt")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+        let symbol = FieldStyle.categoryIcon(category.id)
+        let tint = FieldStyle.categoryTint(category.id)
+        if dynamicTypeSize.isAccessibilitySize {
+            FieldRow(
+                title: category.name, detail: "\(category.articleCount) kayıt", symbol: symbol, tint: tint
+            )
+            .fieldPanel()
+        } else {
+            VStack(alignment: .leading, spacing: 9) {
+                FieldGlyph(name: symbol, tint: tint)
+                Text(category.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("\(category.articleCount) kayıt")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, minHeight: 99, alignment: .topLeading)
+            .padding(14)
+            .fieldPanel()
+            .contentShape(.rect(cornerRadius: 18))
         }
-        .frame(maxWidth: .infinity, minHeight: 98, alignment: .topLeading)
-        .padding(14)
-        .background(
-            Color(.secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func categorySymbol(_ id: String) -> String {
-        switch id {
-        case "communication": return "antenna.radiowaves.left.and.right"
-        case "disasters": return "cloud.bolt.rain"
-        case "first-aid": return "cross.case"
-        case "hygiene": return "drop"
-        case "preparedness": return "backpack"
-        case "safety": return "shield"
-        case "survival": return "location.north.line"
-        case "technical": return "wrench.and.screwdriver"
-        default: return "folder"
+    private func loadCategories() async {
+        loading = true
+        do {
+            let categories = try await KnowledgeStore.shared.categories()
+            try Task.checkCancellation()
+            rootCategories = categories.filter { $0.parentID == nil }
+            failed = false
+        } catch is CancellationError {
+            return
+        } catch {
+            failed = true
         }
+        loading = false
     }
 }
 
@@ -213,45 +254,133 @@ private struct EmergencyView: View {
     @State private var cards: [EmergencyCard] = []
     @State private var directories: [Article] = []
     @State private var loading = true
+    @State private var failed = false
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        emergencyCallCard
-                        guidanceNote
-                    }
-                    guidesSection {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            proxy.scrollTo("official-sources", anchor: .top)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                emergencyAction
+
+                VStack(alignment: .leading, spacing: 12) {
+                    FieldHeading(title: "Onaylı acil rehberler")
+                    if loading {
+                        ProgressView("Rehberler kontrol ediliyor")
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fieldPanel()
+                    } else if failed {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Rehberler yüklenemedi", systemImage: "exclamationmark.circle")
+                            Button("Yeniden dene") { Task { await load() } }
+                                .buttonStyle(.bordered)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fieldPanel()
+                    } else if cards.isEmpty {
+                        FieldRow(
+                            title: "Bölgen için onaylı kart yok",
+                            detail: "Hazırlık bilgileri için aşağıdaki kurum kaynaklarına bakabilirsin.",
+                            symbol: "checkmark.shield",
+                            tint: FieldStyle.ochre,
+                            trailing: nil
+                        )
+                        .fieldPanel()
+                    } else {
+                        ForEach(cards) { card in
+                            NavigationLink {
+                                EmergencyCardDetail(card: card)
+                                    .navigationTitle("Acil rehber")
+                                    .navigationBarTitleDisplayMode(.inline)
+                            } label: {
+                                FieldRow(title: card.topic, detail: card.source, symbol: "cross.case", tint: FieldStyle.emergency)
+                                    .fieldPanel()
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                    if !directories.isEmpty {
-                        directorySection
-                            .id("official-sources")
+                }
+
+                if !directories.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        FieldHeading(
+                            title: "Resmî kaynaklar",
+                            detail: "Kurum bilgileri cihazda saklanır. Web sayfaları internetle açılır."
+                        )
+                        ForEach(directories) { item in
+                            NavigationLink {
+                                ArticleDetailView(article: item)
+                            } label: {
+                                FieldRow(title: directoryTopic(item.title), detail: item.source, symbol: "building.columns")
+                                    .fieldPanel(radius: 15)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
-                .padding(16)
             }
+            .fieldPage(maxWidth: 680)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(FieldStyle.canvas)
         .navigationTitle("Acil Bilgi")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            loading = true
+            await load()
+        }
+    }
+
+    private var emergencyAction: some View {
+        let number = Self.regionalEmergencyNumber(for: Locale.current.region?.identifier)
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Acil çağrı", systemImage: "cross.case.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(red: 1, green: 0.80, blue: 0.76))
+            Text(number ?? "Yerel acil yardım")
+                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .accessibilityAddTraits(.isHeader)
+            Text(number == nil
+                 ? "Hayati tehlikede bulunduğun bölgenin acil yardım hizmetine ulaş."
+                 : "Hayati tehlikede bulunduğun bölgenin acil çağrı hattını ara.")
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            if let number, let url = URL(string: "tel:\(number)") {
+                Link(destination: url) {
+                    Label("\(number) numarasını ara", systemImage: "phone.fill")
+                        .font(.headline)
+                        .foregroundStyle(Color(red: 0.36, green: 0.085, blue: 0.065))
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .padding(.horizontal, 12)
+                        .background(Color(red: 1, green: 0.90, blue: 0.87), in: .rect(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(22)
+        .background(Color(red: 0.43, green: 0.115, blue: 0.094), in: .rect(cornerRadius: 26))
+    }
+
+    private func load() async {
+        loading = true
+        do {
+            let entries = try await KnowledgeStore.shared.search("")
+            try Task.checkCancellation()
+            directories = entries.filter(\.isSourceDirectory)
             if let region = Locale.current.region?.identifier {
-                let available = try? await KnowledgeStore.shared.approvedEmergencyCards(region: region)
-                guard !Task.isCancelled else { return }
-                cards = available ?? []
+                cards = try await KnowledgeStore.shared.approvedEmergencyCards(region: region)
             } else {
                 cards = []
             }
-            if let all = try? await KnowledgeStore.shared.search(""), !Task.isCancelled {
-                directories = all.filter(\.isSourceDirectory)
-            }
-            loading = false
+            try Task.checkCancellation()
+            failed = false
+        } catch is CancellationError {
+            return
+        } catch {
+            failed = true
         }
+        loading = false
     }
 
     private static func regionalEmergencyNumber(for regionCode: String?) -> String? {
@@ -271,282 +400,6 @@ private struct EmergencyView: View {
         default: return nil
         }
     }
-
-    @ViewBuilder
-    private var emergencyCallCard: some View {
-        let number = Self.regionalEmergencyNumber(for: Locale.current.region?.identifier)
-        if let number, let emergencyURL = URL(string: "tel:\(number)") {
-            Link(destination: emergencyURL) {
-                HStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(.white.opacity(0.22))
-                            .frame(width: 48, height: 48)
-                        Image(systemName: "phone.fill")
-                            .font(.title3)
-                            .foregroundStyle(.white)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(number) Acil Çağrı")
-                            .font(.title3.bold())
-                        Text("Hayati tehlike varsa doğrudan ara")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.88))
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "phone.arrow.up.right")
-                        .font(.headline)
-                }
-                .foregroundStyle(.white)
-                .padding(16)
-                .background(
-                    LinearGradient(
-                        colors: [Color.red, Color(red: 0.68, green: 0.07, blue: 0.07)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(number) Acil Çağrı Merkezi'ni ara")
-        } else {
-            HStack(spacing: 12) {
-                Image(systemName: "phone.fill")
-                    .font(.title3)
-                    .foregroundStyle(.white)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Yerel Acil Yardım")
-                        .font(.title3.bold())
-                    Text("Hayati tehlike varsa bölgenizdeki acil yardım hizmetine ulaşın")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.88))
-                }
-                Spacer(minLength: 8)
-            }
-            .foregroundStyle(.white)
-            .padding(16)
-            .background(
-                LinearGradient(
-                    colors: [Color.red, Color(red: 0.68, green: 0.07, blue: 0.07)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-            )
-        }
-    }
-
-    private var guidanceNote: some View {
-        let number = Self.regionalEmergencyNumber(for: Locale.current.region?.identifier)
-        return HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(
-                number.map { "Hayati tehlike varsa beklemeden \($0) numarasını arayın. Rehberler ve kurum dizini çevrim dışı görüntülenir; kurum sayfalarına gitmek için internet bağlantısı gerekir." }
-                ?? "Hayati tehlike varsa bölgenizdeki acil yardım hizmetine ulaşın. Rehberler ve kurum dizini çevrim dışı görüntülenir; kurum sayfalarına gitmek için internet bağlantısı gerekir."
-            )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 4)
-    }
-
-    private func sectionHeader(_ title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.headline)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func guidesSection(scrollToSources: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(
-                "Onaylı rehberler",
-                subtitle: "Bölgenize uygun, uzman incelemesinden geçmiş ve geçerliliği doğrulanmış acil durum yönergeleri."
-            )
-
-            if loading && cards.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .controlSize(.small)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Rehberler kontrol ediliyor")
-                            .font(.subheadline.weight(.medium))
-                        Text("Bölgenize uygun onaylı kartlar aranıyor.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                .padding(14)
-                .background(cardBackground)
-            } else if cards.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.secondary.opacity(0.12))
-                                .frame(width: 40, height: 40)
-                            Image(systemName: "checkmark.shield")
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Bu bölge için onaylı rehber henüz yayımlanmadı")
-                                .font(.subheadline.weight(.semibold))
-                            Text("Rehberler yalnızca uzman incelemesi ve geçerlilik kontrolünden sonra gösterilir. Acil durumda 112'yi arayın; hazırlık ve güvenlik bilgileri için resmî kurum kaynaklarına başvurun.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-
-                    if !directories.isEmpty {
-                        Button(action: scrollToSources) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "building.columns")
-                                Text("Resmî kaynaklara git")
-                                    .font(.subheadline.weight(.medium))
-                                Spacer()
-                                Image(systemName: "arrow.down")
-                            }
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .background(
-                                Color.accentColor.opacity(0.1),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(14)
-                .background(cardBackground)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                        if index > 0 {
-                            Divider()
-                                .padding(.leading, 58)
-                        }
-                        NavigationLink {
-                            EmergencyCardDetail(card: card)
-                                .navigationTitle(card.topic)
-                                .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(Color.red.opacity(0.12))
-                                        .frame(width: 34, height: 34)
-                                    Image(systemName: "cross.case.fill")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.red)
-                                }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(card.topic)
-                                        .font(.body.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                    Text(card.source)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .background(cardBackground)
-            }
-        }
-    }
-
-    private var directorySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(
-                "Resmî kaynaklar",
-                subtitle: "AFAD, Türk Kızılay ve Sağlık Bakanlığı tarafından yayımlanan ilk yardım, güvenlik ve afet hazırlığı sayfaları. Açmak için internet bağlantısı gerekir."
-            )
-
-            VStack(spacing: 0) {
-                ForEach(Array(directories.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 {
-                        Divider()
-                            .padding(.leading, 58)
-                    }
-                    NavigationLink {
-                        ArticleDetailView(article: item)
-                    } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color.accentColor.opacity(0.12))
-                                    .frame(width: 34, height: 34)
-                                Image(systemName: "building.columns")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item.source)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
-                                Text(directoryTopic(item.title))
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .multilineTextAlignment(.leading)
-                                Text(item.text)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(2)
-                            }
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                                .padding(.top, 2)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .background(cardBackground)
-
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "globe")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("Bağlantılar cihazdaki resmî kurum dizininden gelir. Kurum sayfası tarayıcıda açılır.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 4)
-        }
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color(.secondarySystemGroupedBackground))
-    }
 }
 
 private struct EmergencyCardDetail: View {
@@ -555,93 +408,46 @@ private struct EmergencyCardDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Label("Uzman onaylı acil rehber", systemImage: "checkmark.seal.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FieldStyle.accent)
+                Text(card.topic)
+                    .font(.system(.largeTitle, design: .serif).weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+
+                Text(card.text)
+                    .font(.body)
+                    .lineSpacing(5)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(17)
+                    .fieldPanel()
+
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Uzman onaylı acil rehber", systemImage: "checkmark.seal.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.green)
-                    Text(card.topic)
-                        .font(.title2.bold())
-                    Text(card.text)
-                        .font(.body)
-                        .lineSpacing(4)
-                        .textSelection(.enabled)
+                    FieldHeading(title: "Kaynak bilgileri")
+                    LabeledContent("Kaynak", value: card.source)
+                    LabeledContent("Revizyon", value: card.sourceRevision)
+                    LabeledContent("Lisans", value: card.license)
+                    LabeledContent("İnceleme", value: card.reviewedAt)
+                    LabeledContent("Geçerlilik", value: card.expiresAt)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(.subheadline)
                 .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(.secondarySystemGroupedBackground))
-                )
+                .fieldPanel()
 
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Kaynak ve güven bilgisi")
-                            .font(.headline)
-                        Text("Bu rehber, yayıncı kaynağı ve uzman inceleme kaydıyla birlikte sunulur.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    VStack(spacing: 0) {
-                        infoRow("Kaynak", card.source)
-                        Divider()
-                        infoRow("Revizyon", card.sourceRevision)
-                        Divider()
-                        infoRow("Lisans", card.license)
-                        Divider()
-                        infoRow("İnceleme", card.reviewedAt)
-                        Divider()
-                        infoRow("Geçerlilik", card.expiresAt)
-                    }
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color(.secondarySystemGroupedBackground))
+                Link(destination: card.sourceURL) {
+                    FieldRow(
+                        title: "Yayıncı kaynağını aç",
+                        detail: "İnternet bağlantısı gerekir",
+                        symbol: "globe", trailing: "arrow.up.right"
                     )
-
-                    Link(destination: card.sourceURL) {
-                        HStack(spacing: 10) {
-                            Image(systemName: "arrow.up.right.square")
-                                .foregroundStyle(Color.accentColor)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Yayıncı kaynağını aç")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                Text("Resmî kaynağı tarayıcıda açar · İnternet gerekir")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Color(.secondarySystemGroupedBackground))
-                        )
-                    }
-                    .buttonStyle(.plain)
+                    .fieldPanel(radius: 14)
                 }
+                .buttonStyle(.plain)
             }
-            .padding(16)
+            .fieldPage(maxWidth: 680)
         }
-        .background(Color(.systemGroupedBackground))
-    }
-
-    private func infoRow(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            Text(value)
-                .font(.caption.weight(.medium))
-                .multilineTextAlignment(.trailing)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .background(FieldStyle.canvas)
     }
 }
 
@@ -651,8 +457,6 @@ struct LibraryView: View {
         let categoryID: String?
     }
 
-    private let initialCategoryID: String?
-    private let startWithSearch: Bool
     @State private var categories: [LibraryCategory] = []
     @State private var categoryID: String?
     @State private var query = ""
@@ -662,8 +466,6 @@ struct LibraryView: View {
     @State private var loading = true
 
     init(initialCategoryID: String? = nil, startWithSearch: Bool = false) {
-        self.initialCategoryID = initialCategoryID
-        self.startWithSearch = startWithSearch
         _categoryID = State(initialValue: initialCategoryID)
         _searchPresented = State(initialValue: startWithSearch)
     }
@@ -675,76 +477,74 @@ struct LibraryView: View {
 
     var body: some View {
         let scope = SearchScope(query: query, categoryID: categoryID)
-        Group {
-            if loading && articles.isEmpty {
-                ProgressView("Kütüphane yükleniyor")
-            } else if failed {
-                ContentUnavailableView("Kütüphane açılamadı", systemImage: "exclamationmark.circle")
-            } else if articles.isEmpty {
-                if query.isEmpty {
-                    ContentUnavailableView(
-                        categoryID == nil ? "Kütüphanede içerik yok" : "Bu kategoride içerik yok",
-                        systemImage: "books.vertical"
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    FieldHeading(
+                        title: selectedCategoryName ?? (query.isEmpty ? "Tüm kayıtlar" : "Arama sonuçları"),
+                        detail: loading || failed || articles.isEmpty ? nil : "\(articles.count) kayıt gösteriliyor"
                     )
-                } else {
-                    ContentUnavailableView.search(text: query)
-                }
-            } else {
-                List {
-                    if let name = selectedCategoryName {
-                        Section {
-                            HStack(spacing: 8) {
-                                Image(systemName: "tag")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(name)
-                                    .font(.subheadline.weight(.medium))
-                                Spacer()
-                                Button("Temizle") {
-                                    categoryID = nil
-                                }
-                                .font(.caption)
-                            }
+                    if selectedCategoryName != nil {
+                        Button {
+                            categoryID = nil
+                        } label: {
+                            Label("Filtreyi kaldır", systemImage: "xmark")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 11)
+                                .frame(minHeight: 44)
+                                .background(FieldStyle.inset, in: Capsule())
                         }
+                        .buttonStyle(.plain)
                     }
+                }
+                .padding(.bottom, 4)
 
-                    Section {
-                        ForEach(articles) { article in
-                            NavigationLink {
-                                if article.isReadingEntry {
-                                    StoryReaderView(article: article)
-                                } else {
-                                    ArticleDetailView(article: article)
-                                }
-                            } label: {
-                                HStack(alignment: .center, spacing: 10) {
-                                    if LibraryImageStore.entry(for: article.title) != nil {
-                                        LibraryAsyncImage(title: article.title, width: 44, height: 44, cornerRadius: 8)
-                                    } else if article.isSourceDirectory {
-                                        Image(systemName: "building.columns")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 24)
-                                    }
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(article.title)
-                                            .font(.body)
-                                        Text(article.isSourceDirectory
-                                             ? "Kurum kaynağı · \(article.source)"
-                                             : "\(article.category) · \(article.source)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                                .padding(.vertical, 2)
+                if loading {
+                    ProgressView("Kayıtlar yükleniyor")
+                        .frame(maxWidth: .infinity, minHeight: 144)
+                } else if failed {
+                    ContentUnavailableView {
+                        Label("Kütüphane açılamadı", systemImage: "exclamationmark.circle")
+                    } actions: {
+                        Button("Yeniden dene") { Task { await load(scope) } }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 200)
+                    .fieldPanel()
+                } else if articles.isEmpty {
+                    if query.isEmpty {
+                        ContentUnavailableView("Bu görünümde kayıt yok", systemImage: "books.vertical")
+                            .frame(maxWidth: .infinity, minHeight: 180)
+                            .fieldPanel()
+                    } else {
+                        ContentUnavailableView.search(text: query)
+                            .frame(maxWidth: .infinity, minHeight: 180)
+                            .fieldPanel()
+                    }
+                } else {
+                    ForEach(articles) { article in
+                        NavigationLink {
+                            if article.isReadingEntry {
+                                StoryReaderView(article: article)
+                            } else {
+                                ArticleDetailView(article: article)
                             }
+                        } label: {
+                            resultRow(article)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
+            .fieldPage()
         }
-        .searchable(text: $query, isPresented: $searchPresented, prompt: "Türkçe bilgi ara")
+        .background(FieldStyle.canvas)
+        .scrollDismissesKeyboard(.interactively)
+        .searchable(
+            text: $query, isPresented: $searchPresented,
+            placement: .navigationBarDrawer(displayMode: .always), prompt: "Başlık veya konu ara"
+        )
         .navigationTitle("Kütüphane")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !categories.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -761,6 +561,38 @@ struct LibraryView: View {
             }
         }
         .task(id: scope) { await load(scope) }
+    }
+
+    private func resultRow(_ article: Article) -> some View {
+        HStack(spacing: 13) {
+            if LibraryImageStore.entry(for: article.title) != nil {
+                LibraryAsyncImage(title: article.title, width: 54, height: 54, cornerRadius: 11)
+                    .accessibilityHidden(true)
+            } else {
+                FieldGlyph(
+                    name: article.isSourceDirectory ? "building.columns" : FieldStyle.categoryIcon(article.categoryID),
+                    tint: FieldStyle.categoryTint(article.categoryID)
+                )
+                .frame(width: 54)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(article.isSourceDirectory ? directoryTopic(article.title) : article.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(article.isSourceDirectory ? article.source : article.category)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(13)
+        .fieldPanel(radius: 15)
+        .contentShape(.rect(cornerRadius: 15))
     }
 
     private func load(_ scope: SearchScope) async {
@@ -917,83 +749,126 @@ private struct ArticleDetailView: View {
     let article: Article
     @State private var sections: [ArticleSection]?
 
+    private var title: String {
+        article.isSourceDirectory ? directoryTopic(article.title) : article.title
+    }
+
     var body: some View {
-        let imageEntry = LibraryImageStore.entry(for: article.title)
-        List {
-            if let entry = imageEntry {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        LibraryAsyncImage(title: article.title, height: 200, cornerRadius: 12)
-                        HStack(spacing: 4) {
-                            Text("Görsel: \(entry.license)")
-                            if let author = entry.author, !author.isEmpty {
-                                Text("· \(author)")
-                            }
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    }
-                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-                }
-            }
-
-            if let sections, sections.count > 1, article.passage == nil {
-                ForEach(sections) { section in
-                    Section {
-                        Text(section.text)
-                            .font(.body)
-                            .lineSpacing(4)
-                            .textSelection(.enabled)
-                    } header: {
-                        if section.title != article.title {
-                            Text(section.title)
-                        }
-                    }
-                }
-            } else {
-                Section {
-                if article.isSourceDirectory {
-                    Label("Resmî kurum kaynağı", systemImage: "building.columns")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                }
-                Text(article.text)
-                    .font(.body)
-                    .lineSpacing(4)
-                    .textSelection(.enabled)
-                if article.isSourceDirectory {
-                    Text("Bu kayıt kurumun resmî sayfasına yönlendirir. Ayrıntılı içerik için aşağıdaki bağlantıyı açın; internet bağlantısı gerekir.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                }
-            }
-
-            Section("Kaynak bilgileri") {
-                LabeledContent("Kaynak", value: article.source)
-                LabeledContent("Kategori", value: article.category)
-                LabeledContent("Revizyon", value: article.revision)
-                LabeledContent("Lisans", value: article.license)
-                LabeledContent("Yazarlar", value: article.authors)
-                if !article.sourceUpdatedAt.isEmpty {
-                    LabeledContent("Kaynak tarihi", value: article.sourceUpdatedAt)
-                }
-                if let date = article.sourceRetrievedAt {
-                    LabeledContent("Edinim tarihi", value: date)
-                }
-                Text(article.sourceChanges)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            let hasWebSource = article.sourceURL.map { $0.scheme == "https" || $0.scheme == "http" } ?? false
-            if hasWebSource || article.sourceHistoryURL != nil || article.licenseURL != nil {
-                Section("Bağlantılar") {
-                    if let url = article.sourceURL, url.scheme == "https" || url.scheme == "http" {
-                        Link(
-                            article.isSourceDirectory ? "Kurum sayfasını aç (internet gerekir)" : "Kaynak sürümünü aç",
-                            destination: url
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(
+                            article.isSourceDirectory ? "Resmî kurum kaynağı" : article.category,
+                            systemImage: article.isSourceDirectory ? "building.columns" : FieldStyle.categoryIcon(article.categoryID)
                         )
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FieldStyle.accent)
+                        Text(title)
+                            .font(.system(.largeTitle, design: .serif).weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        Text(article.source)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let entry = LibraryImageStore.entry(for: article.title) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            LibraryAsyncImage(title: article.title, height: 196, cornerRadius: 16)
+                            Text([entry.author, entry.license].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if let sections, sections.count > 1, article.passage == nil {
+                        ForEach(sections) { section in
+                            readingBlock(
+                                section.text,
+                                heading: section.title == article.title ? nil : section.title
+                            )
+                            .id(section.id)
+                        }
+                    } else {
+                        readingBlock(article.text, heading: nil)
+                    }
+
+                    sourcePanel
+                }
+                .fieldPage(maxWidth: 680)
+            }
+            .toolbar {
+                if let sections, sections.count > 1 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            ForEach(sections) { section in
+                                Button(section.title == article.title ? "Giriş" : section.title) {
+                                    proxy.scrollTo(section.id, anchor: .top)
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "list.bullet")
+                        }
+                        .accessibilityLabel("Bölümler")
+                    }
+                }
+            }
+        }
+        .background(FieldStyle.canvas)
+        .navigationTitle("Kaynak")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: article.id) {
+            guard !article.isSourceDirectory, article.passage == nil else { return }
+            sections = try? await KnowledgeStore.shared.sections(articleID: article.articleID)
+        }
+    }
+
+    private func readingBlock(_ text: String, heading: String?) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let heading {
+                FieldHeading(title: heading)
+            }
+            Text(text)
+                .font(.body)
+                .lineSpacing(5)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(17)
+        .fieldPanel()
+    }
+
+    private var sourcePanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let url = article.sourceURL, url.scheme == "https" || url.scheme == "http" {
+                Link(destination: url) {
+                    FieldRow(
+                        title: article.isSourceDirectory ? "Kurum sayfasını aç" : "Yayıncı kaynağını aç",
+                        detail: "İnternet bağlantısı gerekir",
+                        symbol: "globe", trailing: "arrow.up.right"
+                    )
+                }
+                .buttonStyle(.plain)
+                .fieldPanel(radius: 14)
+            }
+
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 11) {
+                    LabeledContent("Kaynak", value: article.source)
+                    LabeledContent("Kategori", value: article.category)
+                    LabeledContent("Revizyon", value: article.revision)
+                    LabeledContent("Lisans", value: article.license)
+                    LabeledContent("Yazarlar", value: article.authors)
+                    if !article.sourceUpdatedAt.isEmpty {
+                        LabeledContent("Kaynak tarihi", value: article.sourceUpdatedAt)
+                    }
+                    if let date = article.sourceRetrievedAt {
+                        LabeledContent("Edinim tarihi", value: date)
+                    }
+                    if !article.sourceChanges.isEmpty {
+                        Text(article.sourceChanges)
+                            .foregroundStyle(.secondary)
                     }
                     if let url = article.sourceHistoryURL {
                         Link("Katkı ve sürüm geçmişi", destination: url)
@@ -1002,13 +877,15 @@ private struct ArticleDetailView: View {
                         Link("Lisans koşulları", destination: url)
                     }
                 }
+                .font(.subheadline)
+                .padding(.top, 10)
+            } label: {
+                Text("Kaynak ve lisans")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
             }
-        }
-        .navigationTitle(article.isSourceDirectory ? directoryTopic(article.title) : article.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: article.id) {
-            guard !article.isSourceDirectory, article.passage == nil else { return }
-            sections = try? await KnowledgeStore.shared.sections(articleID: article.articleID)
+            .padding(15)
+            .fieldPanel(radius: 14)
         }
     }
 }
@@ -1191,7 +1068,7 @@ final class AssistantSession: ObservableObject {
 }
 
 struct AssistantView: View {
-    let useAI: Bool
+    @Binding var useAI: Bool
     @ObservedObject var session: AssistantSession
 
     @State private var query = ""
@@ -1199,7 +1076,9 @@ struct AssistantView: View {
     @State private var categoryID: String?
     @State private var suggestions: [String] = []
     @State private var modelBusy = false
+    @State private var modelInstalled = false
     @FocusState private var composerFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var selectedCategoryName: String? {
         guard let categoryID else { return nil }
@@ -1209,7 +1088,7 @@ struct AssistantView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     if session.messages.isEmpty && !session.isGenerating {
                         emptyState
                     } else {
@@ -1223,8 +1102,7 @@ struct AssistantView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .fieldPage(maxWidth: 690)
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: session.messages.count) {
@@ -1234,7 +1112,7 @@ struct AssistantView: View {
                 scrollToBottom(proxy)
             }
         }
-        .background(Color(.systemBackground))
+        .background(FieldStyle.canvas)
         .navigationTitle("Asistan")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1267,6 +1145,7 @@ struct AssistantView: View {
             }
             await loadSuggestions()
         }
+        .task { await refreshModelStatus() }
         .onChange(of: useAI) {
             session.cancel()
         }
@@ -1278,6 +1157,8 @@ struct AssistantView: View {
             modelBusy = busy
             if busy {
                 session.cancel()
+            } else {
+                Task { await refreshModelStatus() }
             }
         }
     }
@@ -1295,55 +1176,47 @@ struct AssistantView: View {
         }
     }
 
+    private func refreshModelStatus() async {
+        modelInstalled = (try? await ModelStorage.shared.installedBytes()) != nil
+    }
+
     private var emptyState: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "bubble.left.and.text.bubble.right")
-                .font(.system(size: 34))
-                .foregroundStyle(.tertiary)
-            VStack(spacing: 4) {
-                Text(useAI ? "Yerel asistan hazır" : "Yerel AI kapalı")
-                    .font(.headline)
-                Text(useAI
-                     ? "Yanıtlar yerel kütüphaneden doğrulanır."
-                     : "Sorular doğrudan yerel kaynaklardan aranır.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: 22) {
+            FieldHero(
+                title: "Bir konu sor",
+                detail: "Yerel kütüphaneden bir rehber veya ilgili dayanak pasajı bul.",
+                status: useAI && modelInstalled ? "Yerel model etkin" : "Kütüphane araması",
+                symbol: useAI && modelInstalled ? "cpu" : "books.vertical"
+            ) {
+                if useAI && !modelInstalled {
+                    NavigationLink {
+                        SettingsView(useAI: $useAI)
+                    } label: {
+                        Label("Model ayarları", systemImage: "arrow.up.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(FieldStyle.mint)
+                            .frame(minHeight: 44, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             if !suggestions.isEmpty {
-                VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
+                    FieldHeading(title: "Örnek sorular")
+                        .padding(.bottom, 3)
                     ForEach(suggestions, id: \.self) { suggestion in
                         Button {
                             send(suggestion)
                         } label: {
-                            Text(suggestion)
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(
-                                    Color(.secondarySystemBackground),
-                                    in: Capsule()
-                                )
+                            FieldRow(title: suggestion, symbol: "text.bubble", trailing: "arrow.up.right")
+                                .fieldPanel(radius: 15)
                         }
                         .buttonStyle(.plain)
+                        .disabled(modelBusy)
                     }
-                    Button {
-                        refreshSuggestions()
-                    } label: {
-                        Label("Farklı öneriler", systemImage: "arrow.clockwise")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 2)
                 }
-                .padding(.top, 4)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 80)
     }
 
     @ViewBuilder
@@ -1356,7 +1229,7 @@ struct AssistantView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(FieldStyle.forest, in: .rect(cornerRadius: 17))
                     .textSelection(.enabled)
             }
         } else {
@@ -1370,10 +1243,9 @@ struct AssistantView: View {
                             .textSelection(.enabled)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                Spacer(minLength: 40)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .fieldPanel()
             }
         }
     }
@@ -1498,79 +1370,86 @@ struct AssistantView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .fieldPanel(radius: 14)
             Spacer(minLength: 40)
         }
     }
 
     private var composerBar: some View {
-        VStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if let name = selectedCategoryName {
-                HStack {
-                    Button {
-                        categoryID = nil
-                    } label: {
-                        Label(name, systemImage: "xmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
+                Button {
+                    categoryID = nil
+                } label: {
+                    Label(name, systemImage: "xmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 44)
+                        .background(FieldStyle.inset, in: Capsule())
                 }
-                .padding(.horizontal, 16)
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(name) filtresini kaldır")
             }
 
             if modelBusy {
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text("Model dosyası işleniyor, lütfen bekleyin...")
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini)
+                    Text("Model dosyası işleniyor")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer()
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
             }
 
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField("Soru yaz", text: $query, axis: .vertical)
+            HStack(alignment: .bottom, spacing: 9) {
+                TextField("Bir soru yaz", text: $query, axis: .vertical)
                     .disabled(modelBusy)
                     .lineLimit(1...4)
                     .focused($composerFocused)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 48)
+                    .fieldPanel(radius: 15)
+                    .accessibilityLabel("Soru")
                     .submitLabel(.send)
-                    .onSubmit {
-                        send(query)
-                    }
+                    .onSubmit { send(query) }
 
                 if session.isGenerating {
                     Button {
                         session.cancel()
                     } label: {
-                        Image(systemName: "stop.circle.fill")
-                            .font(.system(size: 32))
-                            .foregroundStyle(.red)
+                        Image(systemName: "stop.fill")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(Color(red: 0.60, green: 0.16, blue: 0.12), in: .rect(cornerRadius: 14))
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Durdur")
                 } else {
                     Button {
                         send(query)
                     } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 32))
-                            .foregroundStyle(canSend ? Color.accentColor : Color.secondary.opacity(0.35))
+                        Image(systemName: "arrow.up")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(canSend ? FieldStyle.mint : .secondary)
+                            .frame(width: 48, height: 48)
+                            .background(canSend ? FieldStyle.forest : FieldStyle.inset, in: .rect(cornerRadius: 14))
                     }
+                    .buttonStyle(.plain)
                     .disabled(!canSend)
                     .accessibilityLabel("Gönder")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
         }
-        .background(.bar)
+        .frame(maxWidth: 690)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(FieldStyle.canvas)
+        .overlay(alignment: .top) {
+            Rectangle().fill(FieldStyle.line).frame(height: 1)
+                .accessibilityHidden(true)
+        }
     }
 
     private var canSend: Bool {
@@ -1579,11 +1458,11 @@ struct AssistantView: View {
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
         if session.isGenerating {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                 proxy.scrollTo("typing-indicator", anchor: .bottom)
             }
         } else if let last = session.messages.last {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                 proxy.scrollTo(last.id, anchor: .bottom)
             }
         }
@@ -1623,6 +1502,7 @@ private struct FullSourceView: View {
 struct SettingsView: View {
     @Binding var useAI: Bool
     @State private var installedBytes: Int64?
+    @State private var modelStatusLoading = true
     @State private var articleCount: Int?
     @State private var categoryCount: Int?
     @State private var dbMetadata: [String: String] = [:]
@@ -1648,17 +1528,24 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                FieldHero(
+                    title: "Cihaz ve gizlilik",
+                    detail: "Yerel modeli, bilgi paketini ve uygulama tercihlerini yönet.",
+                    status: modelStatusLoading ? "Model kontrol ediliyor" : installedBytes == nil ? "Kütüphane modu" : "Yerel model kurulu",
+                    symbol: "lock.shield"
+                ) { EmptyView() }
                 localAISection
                 modelSection
                 librarySection
                 privacySection
                 aboutSection
             }
-            .padding(16)
+            .fieldPage(maxWidth: 680)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color(.systemGroupedBackground))
+        .background(FieldStyle.canvas)
         .navigationTitle("Ayarlar")
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             "Model dosyasını kaldırmak istiyor musunuz?",
             isPresented: $confirmRemove,
@@ -1678,6 +1565,7 @@ struct SettingsView: View {
             if let meta = try? await KnowledgeStore.shared.databaseMetadata(), !Task.isCancelled {
                 dbMetadata = meta
             }
+            defer { modelStatusLoading = false }
             do {
                 installedBytes = try await ModelStorage.shared.installedBytes()
             } catch {
@@ -1696,35 +1584,24 @@ struct SettingsView: View {
     }
 
     private var localAISection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(
-                "Yerel AI",
-                subtitle: "Kaynaklı yanıtların cihazda üretilmesini açıp kapatın."
-            )
-
-            VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 10) {
+            FieldHeading(title: "Asistan")
+            Toggle(isOn: $useAI) {
                 HStack(spacing: 12) {
-                    iconBadge("sparkles", color: Color.accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Yerel AI")
-                            .font(.body.weight(.medium))
+                    FieldGlyph(name: "sparkles")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Yerel AI").font(.body.weight(.semibold))
                         Text(useAI
-                             ? "Açık · Yanıtlar cihazda ve kaynaklara dayalı üretilir."
-                             : "Kapalı · Asistan yalnızca yerel kaynakları listeler.")
-                            .font(.caption)
+                             ? "Model kuruluysa kaynaklı özet üretebilir."
+                             : "Asistan doğrudan yerel kaynakları gösterir.")
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 8)
-                    Toggle("", isOn: $useAI)
-                        .labelsHidden()
-                        .tint(.accentColor)
-                        .accessibilityLabel("Yerel AI")
                 }
-                .padding(14)
-
             }
-            .background(cardBackground)
+            .padding(14)
+            .tint(FieldStyle.accent)
+            .fieldPanel()
         }
     }
 
@@ -1744,7 +1621,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Model durumu")
                             .font(.body.weight(.medium))
-                        Text(installedBytes == nil ? "Kurulu değil" : "Kurulu")
+                        Text(modelStatusLoading ? "Kontrol ediliyor" : installedBytes == nil ? "Kurulu değil" : "Kurulu")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -1793,11 +1670,8 @@ struct SettingsView: View {
                             .controlSize(.small)
                             .frame(width: 34, height: 34)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("İşleniyor...")
+                            Text("Model işlemi sürüyor")
                                 .font(.body.weight(.medium))
-                            Text("Dosya kopyalanıyor ve doğrulanıyor.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
                         Button("İptal", role: .cancel) {
@@ -2040,45 +1914,35 @@ struct SettingsView: View {
     }
 
     private func sectionHeader(_ title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.headline)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        FieldHeading(title: title, detail: subtitle)
     }
 
     private func infoRow(icon: String, title: String, value: String) -> some View {
-        HStack(spacing: 12) {
-            iconBadge(icon, color: Color.accentColor)
-            Text(title)
-                .font(.body)
-            Spacer(minLength: 12)
+        LabeledContent {
             Text(value)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
+        } label: {
+            HStack(spacing: 10) {
+                FieldGlyph(name: icon)
+                Text(title).font(.body)
+            }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
     }
 
     private func iconBadge(_ name: String, color: Color) -> some View {
-        ZStack {
-            Circle()
-                .fill(color.opacity(0.12))
-                .frame(width: 34, height: 34)
-            Image(systemName: name)
-                .font(.subheadline)
-                .foregroundStyle(color)
-        }
+        FieldGlyph(name: name, tint: color)
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color(.secondarySystemGroupedBackground))
+        RoundedRectangle(cornerRadius: 18)
+            .fill(FieldStyle.surface)
+            .overlay {
+                RoundedRectangle(cornerRadius: 18).strokeBorder(FieldStyle.line, lineWidth: 1)
+            }
     }
 
     private func install(_ url: URL) {
@@ -2188,6 +2052,8 @@ private struct LicensesView: View {
                 )
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(FieldStyle.canvas)
         .navigationTitle("Lisanslar")
         .navigationBarTitleDisplayMode(.inline)
     }

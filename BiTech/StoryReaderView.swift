@@ -8,6 +8,8 @@ struct ReadingShelfView: View {
 
     var body: some View {
         let results = entries.matchingReadingTitles(query)
+        let featured = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? results.max { $0.text.count < $1.text.count } : nil
         Group {
             if loading {
                 ProgressView("Okumalar yükleniyor")
@@ -23,50 +25,52 @@ struct ReadingShelfView: View {
                 ContentUnavailableView.search(text: query)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(results) { article in
+                    LazyVStack(alignment: .leading, spacing: 11) {
+                        if let featured {
+                            NavigationLink {
+                                StoryReaderView(article: featured)
+                            } label: {
+                                FieldHero(
+                                    title: featured.readingTitle,
+                                    detail: featured.readingSummary,
+                                    status: "Okuma rafından",
+                                    symbol: "book.closed.fill"
+                                ) {
+                                    Label("Okumaya başla", systemImage: "arrow.forward")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(FieldStyle.mint)
+                                }
+                                .multilineTextAlignment(.leading)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.bottom, 10)
+                            FieldHeading(title: "Diğer okumalar")
+                        }
+
+                        ForEach(results.filter { $0.id != featured?.id }) { article in
                             NavigationLink {
                                 StoryReaderView(article: article)
                             } label: {
-                                HStack(spacing: 14) {
-                                    Image(systemName: "book.closed")
-                                        .font(.body.weight(.medium))
-                                        .foregroundStyle(Color.accentColor)
-                                        .accessibilityHidden(true)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(article.readingTitle)
-                                            .font(.system(.headline, design: .serif))
-                                            .foregroundStyle(.primary)
-                                        Text(article.readingGenre)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    Image(systemName: "chevron.forward")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
-                                        .accessibilityHidden(true)
-                                }
-                                .padding(16)
-                                .background(
-                                    Color(uiColor: .secondarySystemGroupedBackground),
-                                    in: .rect(cornerRadius: 14)
+                                FieldRow(
+                                    title: article.readingTitle,
+                                    detail: article.readingSummary,
+                                    symbol: "book.closed",
+                                    tint: FieldStyle.ochre
                                 )
+                                .fieldPanel(radius: 15)
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .frame(maxWidth: 620)
-                    .padding(16)
-                    .frame(maxWidth: .infinity)
+                    .fieldPage(maxWidth: 670)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(FieldStyle.canvas)
         .navigationTitle("Hikâyeler ve okuma")
-        .searchable(text: $query, prompt: "Başlık ara")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Başlık veya tür ara")
         .task { await load() }
     }
 
@@ -109,7 +113,10 @@ struct StoryReaderView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 13) {
+                    Label(article.readingSummary, systemImage: "book.closed")
+                        .font(.subheadline)
+                        .foregroundStyle(theme.secondaryInk)
                     Text(article.readingTitle)
                         .font(.system(.largeTitle, design: .serif).weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -118,8 +125,9 @@ struct StoryReaderView: View {
                             .font(.subheadline)
                             .foregroundStyle(theme.secondaryInk)
                     }
+                    Divider().padding(.top, 8)
                 }
-                .padding(.bottom, 10)
+                .padding(.bottom, 12)
                 .id(-1)
 
                 ForEach(paragraphs.indices, id: \.self) { index in
@@ -209,7 +217,7 @@ private enum ReadingTheme: String, CaseIterable {
 
     var paper: Color {
         switch self {
-        case .system: Color(uiColor: .systemBackground)
+        case .system: FieldStyle.surface
         case .warm: Color(red: 0.98, green: 0.94, blue: 0.87)
         case .night: Color(red: 0.09, green: 0.11, blue: 0.13)
         }
@@ -246,6 +254,12 @@ extension Article {
     }
 
     var readingGenre: String { readingGenrePrefix ?? "Deneme" }
+
+    var readingSummary: String {
+        let wordCount = text.split(whereSeparator: \.isWhitespace).count
+        let minutes = max(1, Int((Double(wordCount) / 220).rounded(.up)))
+        return "\(readingGenre) · Yaklaşık \(minutes) dk"
+    }
 
     var readingTitle: String {
         guard let prefix = readingGenrePrefix else { return title }

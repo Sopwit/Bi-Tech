@@ -23,6 +23,7 @@ struct Answer: Sendable {
     let message: String
     let sources: [Article]
     let claims: [GroundedClaim]
+    let guideSections: [ArticleSection]
     let emergencyCard: EmergencyCard?
 
     init(
@@ -30,12 +31,14 @@ struct Answer: Sendable {
         message: String,
         sources: [Article],
         claims: [GroundedClaim] = [],
+        guideSections: [ArticleSection] = [],
         emergencyCard: EmergencyCard? = nil
     ) {
         self.kind = kind
         self.message = message
         self.sources = sources
         self.claims = claims
+        self.guideSections = guideSections
         self.emergencyCard = emergencyCard
     }
 }
@@ -90,10 +93,19 @@ enum RAGEngine {
             }
 
             if first.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)" {
+                let headings = KnowledgeStore.guideQuery(query).headings
+                let sections: [ArticleSection]
+                if headings.isEmpty {
+                    sections = []
+                } else {
+                    sections = try await store.sections(articleID: first.articleID)
+                        .filter { headings.contains($0.title) }
+                }
                 return Answer(
                     kind: .sourceExcerpt,
                     message: "Çevrimdışı rehberden alıntı",
-                    sources: [first]
+                    sources: [first],
+                    guideSections: sections
                 )
             }
             guard useAI else {

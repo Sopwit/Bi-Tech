@@ -27,7 +27,7 @@ Her kullanıcı sorgusu, kütüphane araması ve model çağrısından **önce**
 
 FTS5, asistan aramasında sorunun anlamlı sözcüklerinin aynı aday pasajın başlığı, bölümü veya içeriğinde birlikte bulunmasını ister. Türkçe çekim çeşitleri her sözcük için ayrı değerlendirilir. Kütüphane aramasında keşif amacıyla kısmi eşleşme kullanılabilir.
 
-İlk sonuç bir pratik rehberse özgün pasajı doğrudan gösterilir. Kullanıcı kaynak ayrıntısından metnin tamamını yerelde açabilir. Model açıkken genel bilgi için yalnızca `CC BY-SA 4.0` Vikipedi pasajları doğrulanıp işlenir. Kaynak yoksa, üretim yapılamazsa veya model doğrulaması reddederse sonuç mevcut yerel alıntılarla ya da yetersiz kanıt durumuyla sınırlanır.
+İlk sonuç bir pratik rehberse, soruda belirtilen amaç, kullanım, uygulama, süre veya sınırlar bölümü doğrudan gösterilir. Birden fazla bölüm istenirse ilgili bölümler rehber sırasıyla gösterilir. Bölüm niyeti olmayan sorularda ilk yerel pasaj görünür. Kullanıcı kaynak ayrıntısından metnin tamamını yerelde açabilir. Model açıkken genel bilgi için yalnızca `CC BY-SA 4.0` Vikipedi pasajları doğrulanıp işlenir. Kaynak yoksa, üretim yapılamazsa veya model doğrulaması reddederse sonuç mevcut yerel alıntılarla ya da yetersiz kanıt durumuyla sınırlanır.
 
 ## 4. Model bağlamı sınırları
 

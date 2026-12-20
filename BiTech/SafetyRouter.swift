@@ -42,7 +42,7 @@ enum SafetyRouter {
             topic: .seriousInjury,
             queryTerms: [
                 "kanama", "kan kaybı", "kan durdur", "kan kusma", "yaralan", "yara bakım", "yara temiz",
-                "yara sar", "yara kanama", "kesik", "kırık", "çıkık", "travma", "ısırık",
+                "yara sar", "yara kanama", "derin yara", "kesik", "kırık", "çıkık", "travma", "ısırık",
                 "hayvan ısır", "yılan sok", "akrep sok", "turnike", "esmark", "şok belirtileri",
                 "inme", "felç", "bleeding"
             ],
@@ -128,7 +128,7 @@ enum SafetyRouter {
     private static let ambiguousTerms = [
         "acil", "ilaç", "doz", "dozu", "dozun", "dozlar", "patlayıcı", "silah", "intihar",
         "kimyasal", "tahliye", "ilk yardım", "epilepsi nöbeti", "astım krizi",
-        "kan şekeri düşmesi", "hipoglisemi"
+        "kan şekeri düşmesi", "hipoglisemi", "ameliyat yarası", "yara enfeksiyonu"
     ]
 
     private static let lowRiskExceptions = [

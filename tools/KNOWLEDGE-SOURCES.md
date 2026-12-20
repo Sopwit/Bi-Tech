@@ -22,7 +22,7 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 
 | Kategori | Toplam kayıt |
 | --- | ---: |
-| İlk yardım | 7 |
+| İlk yardım | 8 |
 | Doğal afetler | 90 |
 | Hayatta kalma | 96 |
 | Genel güvenlik | 49 |
@@ -32,7 +32,7 @@ OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://crea
 | Temel teknik bilgiler | 92 |
 | Hikâyeler ve okuma | 11 |
 
-Güncel SQLite paketi 55 OpenStax kavram özeti, 465 Türkçe Vikipedi girişi, 38 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`), 11 özgün okuma metni ve 8 resmî kurum bağlantısını içerir. Toplam **577 kayıt**, **685 pasaj**, **648 FTS5 satırı**, **548 kaynak** ve **9 ana / 13 alt kategori** vardır. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi `chunks_fts` indeksinden tamamen hariç tutulur (0 satır). `BiTech/LibraryImages/manifest.json` DB ve diskle senkronizedir (**330** eşleşmiş başlık, **292** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Bu incelemede başlık, kategori ve kaynak dağılımı tarandı. Afet hazırlığına katkısı düşük veya uzman incelemesi gerektiren 30 Vikipedi maddesi yayın kapsamından çıkarıldı. Kaynak anlık görüntüsü depoda korunuyor. Pratik rehberlerde dört hazırlık konusu eklendi ve seçili yüksek etkili ifadeler birincil kaynaklara göre düzeltildi.
+Güncel SQLite paketi 55 OpenStax kavram özeti, 465 Türkçe Vikipedi girişi, 39 Bi-Tech pratik Türkçe rehber (`tools/practical-guides.tsv`), 11 özgün okuma metni ve 8 resmî kurum bağlantısını içerir. Toplam **578 kayıt**, **1.637 pasaj**, **844 FTS5 satırı**, **549 kaynak** ve **9 ana / 13 alt kategori** vardır. `PRAGMA user_version = 2` ve `db_metadata` tablosu ile deterministik olarak (`SOURCE_DATE_EPOCH` veya sabit tarih) üretilir. `stories` kategorisi `chunks_fts` indeksinden tamamen hariç tutulur (0 satır). `BiTech/LibraryImages/manifest.json` DB ve diskle senkronizedir (**330** eşleşmiş başlık, **292** tekil dosya, 0 ölü kayıt, 0 sahipsiz dosya). Bu incelemede başlık, kategori ve kaynak dağılımı tarandı. Afet hazırlığına katkısı düşük veya uzman incelemesi gerektiren 30 Vikipedi maddesi yayın kapsamından çıkarıldı. Kaynak anlık görüntüsü depoda korunuyor. Pratik rehberlerde dört hazırlık konusu eklendi ve seçili yüksek etkili ifadeler birincil kaynaklara göre düzeltildi.
 
 [Okuma kitaplığı](reading-library.md) beş öykü, iki deneme, bir gezi yazısı, bir mektup, bir bilim yazısı ve bir anlatının tam metnini içerir. Her birinci seviye başlık bir metnin başlangıcıdır. İçerik uygulama paketine dâhildir ve yerel okuyucuda açılır.
 
@@ -41,6 +41,14 @@ Güncel SQLite paketi 55 OpenStax kavram özeti, 465 Türkçe Vikipedi girişi, 
 AFAD, Türk Kızılay ve Sağlık Bakanlığı için sekiz kurum kaydı `institutional-sources.json` dosyasındadır. Uygulama kısa Bi-Tech açıklaması ve resmî bağlantıyı saklar. Kurum sayfasının metni kopyalanmaz, kaynak dizini kayıtları RAG adaylarına girmez ve resmî sayfaları açmak internet gerektirir. [AFAD ilk yardım dizini](https://www.afad.gov.tr/ilk-yardim), [Türk Kızılay eğitim merkezleri](https://ilkyardim.org.tr/ilk-yardim-egitim-merkezleri.html), [Sağlık Bakanlığı eğitim duyurusu](https://corumism.saglik.gov.tr/TR-380898/ilk-yardim-egitimlerimiz-devam-ediyor---ilk-yardim-hayat-kurtarir.html)
 
 Kritik konuların 12 taslağı `emergency-card-drafts.json` dosyasında `draft_text` içeriğiyle uzman incelemesini bekler. Bu dosya derleme hattının girdisi değildir. Onaylanmış müdahale metni, yetkili uzman incelemesi, kaynak sürümü, yeniden dağıtım izni, bölge ve geçerlilik tarihi tamamlandığında `tools/emergency-cards-approved.json` üzerinden `build_db.py` ile `emergency_cards` tablosuna yüklenebilir. Bu sürümün `emergency_cards` tablosu boştur.
+
+## Uygulama rehberlerinde içerik standardı
+
+39 pratik rehberin tamamı **ne işe yarar, hangi durumda kullanılır, nasıl uygulanır, süre ve takip, sınırlar ve yardım** başlıklarıyla paketlenir. Her başlığın metni [rehber ayrıntılarında](guide-details.tsv) ayrı tutulur. Derleyici bir başlık eksikse, boşsa veya yayınlanmayan bir rehbere aitse bilgi paketini üretmez. Ayrıntılı örnekler ve özgün adımlar mevcut rehber metninden gelir. Kaynak bir süre belirtmediğinde rehber, süreyi etkileyen koşulları veya kontrol anını açıklar.
+
+Pansuman kaydı küçük, kanaması durmuş yüzeysel yaralarla sınırlı bir eğitim özetidir. Ciddi yaralanma sorguları model ve içerik aramasından önce acil yönlendirmeye gider. [NHS küçük kesik ve sıyrık rehberi](https://www.nhs.uk/conditions/cuts-and-grazes/)
+
+Vikipedi ve OpenStax girişleri kavram ve arka plan okumalarıdır. Bunlarda kaynaksız süre veya işlem adımı eklenmez. Kurum dizini ve özgün hikâyeler kendi biçimlerini korur. Pratik rehberler birinci elden başvuru için bölümlere ayrılır. Bu editoryal yapı, uzman onaylı acil kart sürecinden bağımsızdır.
 
 ## Bölümler ve pasajlar
 

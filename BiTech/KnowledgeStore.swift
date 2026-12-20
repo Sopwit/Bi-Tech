@@ -9,6 +9,12 @@ struct PassageEvidence: Sendable {
     let ordinal: Int
 }
 
+struct ArticleSection: Identifiable, Sendable {
+    let id: Int64
+    let title: String
+    var text: String
+}
+
 struct Article: Identifiable, Sendable {
     static let readingCategoryID = "stories"
 
@@ -80,7 +86,7 @@ actor KnowledgeStore {
         "da", "de", "ta", "te", "ya", "veya", "ama", "fakat", "en", "çok", "daha", "hangi",
         "hangisi", "nerede", "nereden", "kim", "neden", "niye", "niçin", "bulunur",
         "bulurum", "edilir", "ederim", "olur", "olmak", "lazım", "gerek", "gerekir", "istiyorum",
-        "sadece", "yalnızca", "şimdi", "yapmalıyım", "bulabilirim", "almalıyım", "koymalıyım"
+        "sadece", "yalnızca", "şimdi", "yapmalıyım", "bulabilirim", "almalıyım", "koymalıyım", "ayrıca"
     ]
 
     private static let turkishSuffixes: [String] = [
@@ -106,6 +112,33 @@ actor KnowledgeStore {
         "yaparım", "yakarım", "kurarım", "kullanırım",
         "tarif", "adım adım"
     ]
+
+    private static let guideQuestions: [(heading: String, phrases: [String])] = [
+        ("Sınırlar ve yardım", ["hangi durumlarda yapılmaz", "ne zaman yapılmaz", "ne zaman yardım almalıyım", "ne zaman doktora gidilir"]),
+        ("Süre ve takip", ["ne kadar süre kalır", "ne kadar süreyle", "ne kadar kalmalı", "ne kadar sürer", "kaç dakika sürer", "kaç gün sürer", "kaç saat sürer", "ne zaman değiştirilir", "ne sıklıkla", "ne sıklıkta", "kaç günde bir", "kaç günde"]),
+        ("Hangi durumlarda kullanılır?", ["hangi durumlarda yapılır", "hangi durumlarda kullanılır", "hangi konularda yapılır", "hangi konular da yapılır", "hangi konularda kullanılır", "ne zaman kullanılır", "ne zaman yapılır", "hangi durumlarda"]),
+        ("Ne işe yarar?", ["ne işe yarar", "neden kullanılır", "neden yapılır", "ne için kullanılır", "amacı nedir", "nedir"]),
+        ("Nasıl uygulanır?", ["nasıl uygulanır", "nasıl yapılır", "nasıl"])
+    ]
+
+    static func guideQuery(_ input: String) -> (text: String, headings: [String]) {
+        let words = input.lowercased(with: Locale(identifier: "tr"))
+            .split { !$0.isLetter && !$0.isNumber }
+        var topic = " " + words.joined(separator: " ") + " "
+        var headings: [String] = []
+        for (heading, phrases) in guideQuestions {
+            var found = false
+            for phrase in phrases {
+                let pattern = " \(phrase) "
+                if topic.contains(pattern) {
+                    topic = topic.replacingOccurrences(of: pattern, with: " ")
+                    found = true
+                }
+            }
+            if found { headings.append(heading) }
+        }
+        return (topic.trimmingCharacters(in: .whitespacesAndNewlines), headings)
+    }
 
     private static func isHowToQuery(_ text: String) -> Bool {
         let lower = text.lowercased(with: Locale(identifier: "tr"))
@@ -333,11 +366,40 @@ actor KnowledgeStore {
         try search("", categoryID: nil, passages: false, articleID: id).first
     }
 
+    func sections(articleID: Int64) throws -> [ArticleSection] {
+        let database = try openDatabase()
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        let sql = "SELECT id, section, body FROM chunks WHERE article_id = ?1 ORDER BY ordinal"
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
+              sqlite3_bind_int64(statement, 1, articleID) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+        var sections: [ArticleSection] = []
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            try Task.checkCancellation()
+            if let title = sqlite3_column_text(statement, 1), let body = sqlite3_column_text(statement, 2) {
+                let heading = String(cString: title)
+                let text = String(cString: body)
+                if let last = sections.indices.last, sections[last].title == heading {
+                    sections[last].text += "\n\n" + text
+                } else {
+                    sections.append(.init(id: sqlite3_column_int64(statement, 0), title: heading, text: text))
+                }
+            }
+            result = sqlite3_step(statement)
+        }
+        guard result == SQLITE_DONE else { throw StoreError.queryFailed }
+        return sections
+    }
+
     private func search(_ input: String, categoryID: String?, passages: Bool, articleID: Int64? = nil) throws -> [Article] {
         let database = try openDatabase()
 
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let words = Self.searchWords(in: String(trimmed.prefix(128)))
+        let intent = passages ? Self.guideQuery(trimmed) : (text: trimmed, headings: [])
+        let words = Self.searchWords(in: String(intent.text.prefix(128)))
         if words.isEmpty && (!trimmed.isEmpty || passages) { return [] }
 
         let available = passages
@@ -348,16 +410,23 @@ actor KnowledgeStore {
             ? """
                 ORDER BY CASE WHEN s.license = 'Bi-Tech Özgün Rehber (uzman onaylı değildir)' THEN 0 ELSE 1 END,
                          CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+                         CASE WHEN c.section = ?4 THEN 0 ELSE 1 END,
                          bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
                 """
             : """
                 ORDER BY CASE WHEN chunks_fts.title = ?3 THEN 0 ELSE 1 END,
+                         CASE WHEN c.section = ?4 THEN 0 ELSE 1 END,
                          bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
                 """
+        let sourceLink = """
+            CASE WHEN s.revision_url LIKE 'urn:bitech:guide:%'
+                      AND s.source_url != 'https://github.com/Sopwit/Bi-Tech'
+                 THEN s.source_url ELSE s.revision_url END
+            """
         let sql: String
         if words.isEmpty {
             sql = """
-                SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,
+                SELECT a.id, a.title, a.body, s.publisher, s.revision, \(sourceLink),
                        COALESCE(parent.name || ' / ', '') || category.name, s.license, NULL, NULL, NULL,
                        s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type,
                        a.category_id
@@ -372,7 +441,7 @@ actor KnowledgeStore {
                 """
         } else {
             sql = """
-                SELECT a.id, a.title, \(passages ? "c.body" : "a.body"), s.publisher, s.revision, s.revision_url,
+                SELECT a.id, a.title, \(passages ? "c.body" : "a.body"), s.publisher, s.revision, \(sourceLink),
                        COALESCE(parent.name || ' / ', '') || category.name, s.license, c.id, c.section, c.ordinal,
                        s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type,
                        a.category_id
@@ -394,7 +463,7 @@ actor KnowledgeStore {
 
         let normalizedQuery = terms.joined(separator: " ")
         let strict = terms.map { "\"\($0)\"" }.joined(separator: " AND ")
-        let exactMatches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: strict, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
+        let exactMatches = try runSearch(database: database, sql: sql, categoryID: categoryID, expression: strict, normalizedQuery: normalizedQuery, passages: passages, hasWords: true, preferredSection: intent.headings.first)
         if !exactMatches.isEmpty { return exactMatches }
 
         // Browsing can show partial matches, but answers require all concepts.
@@ -409,7 +478,7 @@ actor KnowledgeStore {
             return "(" + variants.map { $0.count >= 4 ? "\"\($0)\"*" : "\"\($0)\"" }.joined(separator: " OR ") + ")"
         }
         let relaxed = groups.joined(separator: passages ? " AND " : " OR ")
-        return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true)
+        return try runSearch(database: database, sql: sql, categoryID: categoryID, expression: relaxed, normalizedQuery: normalizedQuery, passages: passages, hasWords: true, preferredSection: intent.headings.first)
     }
 
     private func runSearch(
@@ -420,7 +489,8 @@ actor KnowledgeStore {
         normalizedQuery: String?,
         passages: Bool,
         hasWords: Bool,
-        articleID: Int64? = nil
+        articleID: Int64? = nil,
+        preferredSection: String? = nil
     ) throws -> [Article] {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -441,6 +511,10 @@ actor KnowledgeStore {
             }
         }
         if let articleID, sqlite3_bind_int64(statement, 2, articleID) != SQLITE_OK {
+            throw StoreError.queryFailed
+        }
+        if let preferredSection,
+           sqlite3_bind_text(statement, 4, preferredSection, -1, transient) != SQLITE_OK {
             throw StoreError.queryFailed
         }
 

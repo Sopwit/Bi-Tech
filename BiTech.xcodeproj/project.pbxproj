@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B10000000000000000000018 /* BiTechApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* BiTechApp.swift */; };
 		B10000000000000000000095 /* StoryReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000094 /* StoryReaderView.swift */; };
+		B10000000000000000000097 /* FieldStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000096 /* FieldStyle.swift */; };
 		B10000000000000000000019 /* KnowledgeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* KnowledgeStore.swift */; };
 		B10000000000000000000020 /* knowledge.db in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* knowledge.db */; };
 		B10000000000000000000023 /* ModelStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* ModelStorage.swift */; };
@@ -56,6 +57,7 @@
 		B10000000000000000000009 /* BiTech.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = BiTech.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000013 /* BiTechApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiTechApp.swift; sourceTree = "<group>"; };
 		B10000000000000000000094 /* StoryReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryReaderView.swift; sourceTree = "<group>"; };
+		B10000000000000000000096 /* FieldStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldStyle.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* KnowledgeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* knowledge.db */ = {isa = PBXFileReference; lastKnownFileType = file; path = knowledge.db; sourceTree = "<group>"; };
 		B10000000000000000000021 /* ModelStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelStorage.swift; sourceTree = "<group>"; };
@@ -119,6 +121,7 @@
 			children = (
 				B10000000000000000000013 /* BiTechApp.swift */,
 				B10000000000000000000094 /* StoryReaderView.swift */,
+				B10000000000000000000096 /* FieldStyle.swift */,
 				B10000000000000000000014 /* KnowledgeStore.swift */,
 				B10000000000000000000015 /* knowledge.db */,
 				B10000000000000000000021 /* ModelStorage.swift */,
@@ -242,6 +245,7 @@
 			files = (
 				B10000000000000000000018 /* BiTechApp.swift in Sources */,
 				B10000000000000000000095 /* StoryReaderView.swift in Sources */,
+				B10000000000000000000097 /* FieldStyle.swift in Sources */,
 				B10000000000000000000019 /* KnowledgeStore.swift in Sources */,
 				B10000000000000000000023 /* ModelStorage.swift in Sources */,
 				B10000000000000000000024 /* RAGEngine.swift in Sources */,
@@ -360,7 +364,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Bi-Tech";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -386,7 +390,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Bi-Tech";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -411,7 +415,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.0.1;
@@ -433,7 +437,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.0.1;

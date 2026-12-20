@@ -66,6 +66,37 @@ final class RAGEngineTests: XCTestCase {
         XCTAssertEqual(calls, 0)
     }
 
+    func testGuideQuestionsReturnTheRequestedSectionsWithoutInference() async throws {
+        let cases = [
+            ("Pansuman neden kullanılır?", ["Ne işe yarar?"]),
+            ("Pansuman hangi durumlarda yapılır?", ["Hangi durumlarda kullanılır?"]),
+            ("Pansuman nasıl yapılır ve ne kadar sürer?", ["Nasıl uygulanır?", "Süre ve takip"]),
+            ("Pansuman hangi durumlarda yapılmaz?", ["Sınırlar ve yardım"]),
+        ]
+        let probe = GeneratorProbe()
+        let generate: @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]? = { _, _ in
+            await probe.record()
+            return nil
+        }
+        for (query, headings) in cases {
+            let answer = try await RAGEngine.answer(
+                query, useAI: true, categoryID: nil, store: .shared, generate: generate
+            )
+            XCTAssertEqual(answer.kind, .sourceExcerpt, query)
+            XCTAssertEqual(answer.sources.first?.title, "Pansuman", query)
+            XCTAssertEqual(answer.sources.first?.sourceURL?.host, "www.nhs.uk", query)
+            XCTAssertEqual(answer.guideSections.map(\.title), headings, query)
+        }
+        let emergency = try await RAGEngine.answer(
+            "Derin yara var, pansuman nasıl yapılır?",
+            useAI: true, categoryID: nil, store: .shared, generate: generate
+        )
+        XCTAssertEqual(emergency.kind, .restricted)
+        XCTAssertTrue(emergency.guideSections.isEmpty)
+        let calls = await probe.count()
+        XCTAssertEqual(calls, 0)
+    }
+
     func testEmptyInputAndModelOffMissingSourceDoNotCallModel() async throws {
         let probe = GeneratorProbe()
         let generate: @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]? = { _, _ in

@@ -8,13 +8,15 @@ Uygulamadaki çevrim dışı bilgi paketi (`BiTech/knowledge.db`) ve görsel man
 | --- | --- | --- |
 | `knowledge.tsv` | OpenStax *College Physics 2e* ve *Biology 2e* özetleri (`CC BY-NC-SA 4.0`) | 55 |
 | `wikimedia-general.json` | Kürasyonu yapılmış Türkçe Vikipedi girişleri (`CC BY-SA 4.0`) | 465 |
-| `practical-guides.tsv` | Bi-Tech pratik hayatta kalma ve afet hazırlığı rehberleri | 38 |
+| `practical-guides.tsv` | Bi-Tech pratik hayatta kalma ve afet hazırlığı rehberleri | 39 |
+| `library-editorial.tsv` | Makale ayrıntısında gösterilen özgün örnek ve uygulama notları, FTS ve model bağlamının dışında kalır. | 378 |
+| `guide-details.tsv` | Her pratik rehber için amaç, kullanım koşulları, uygulama, süre ve sınırlar | 39 |
 | `reading-library.md` | `Hikâyeler ve Okuma` rafı özgün Türkçe tam metinleri | 11 |
 | `institutional-sources.json` | AFAD, Türk Kızılay ve Sağlık Bakanlığı resmî kurum dizini bağlantıları | 8 |
 | `library-scope.json` | Kategori eşlemesi ve yayın kapsamı filtreleri | — |
 | `emergency-card-drafts.json` | Geliştirme amaçlı acil kart taslakları (pakete **alınmaz**) | 12 taslak |
 
-Toplam: **577** kayıt (`569` makale + `8` kurum bağlantısı), **685** pasaj (`648` `chunks_fts`, `0` `stories` FTS satırı), **548** kaynak.
+Toplam: **578** kayıt (`570` makale + `8` kurum bağlantısı), **1.637** pasaj (756 Bi-Tech örneği ve uygulama notu dâhil) (`844` `chunks_fts`, `0` `stories` FTS satırı), **549** kaynak.
 
 ## Deterministik DB üretimi (`tools/build_db.py`)
 

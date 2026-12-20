@@ -36,10 +36,10 @@ flowchart TD
 Üretilen `BiTech/knowledge.db` salt okunur olarak uygulama paketine gömülür:
 
 - `categories(id, name, parent_id, sort_order)` — 9 ana / 22 toplam kategori ağacı
-- `sources(id, publisher, edition, authors, language, license, license_url, source_url, revision, revision_url, history_url, updated_at, retrieved_at, changes)` — 548 kaynak kaydı
-- `articles(id, title, body, category_id, source_id, keywords, language, risk, record_type, review_status)` — 577 kayıt (`569` `article`, `8` `directory`)
-- `chunks(id, article_id, section, ordinal, body, sha256)` — 685 pasaj (her biri SHA-256 özetli)
-- `chunks_fts` — Türkçe küçük harf normalizasyonlu FTS5 sanal tablosu (648 satır; `stories` kategorisi **indekslenmez**)
+- `sources(id, publisher, edition, authors, language, license, license_url, source_url, revision, revision_url, history_url, updated_at, retrieved_at, changes)` — 549 kaynak kaydı
+- `articles(id, title, body, category_id, source_id, keywords, language, risk, record_type, review_status)` — 578 kayıt (`570` `article`, `8` `directory`)
+- `chunks(id, article_id, section, ordinal, body, sha256)` — 1.637 pasaj (her biri SHA-256 özetli)
+- `chunks_fts` — Türkçe küçük harf normalizasyonlu FTS5 sanal tablosu (844 satır; `stories` kategorisi **indekslenmez**)
 - `emergency_cards(id, topic, language, region, approved_text, source, source_url, source_revision, license, reviewer, reviewed_at, expires_at, review_status)` — bölgesel ve süresi kontrollü onaylı acil kartlar (şu an `0` kayıt)
 - `db_metadata(key, value)` — `schema_version`, `content_version`, `built_at`, `source_manifest_sha256` ve tablo sayımları
 

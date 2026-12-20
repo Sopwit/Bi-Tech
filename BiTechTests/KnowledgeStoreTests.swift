@@ -13,18 +13,28 @@ final class KnowledgeStoreTests: XCTestCase {
         ), 9)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM articles WHERE record_type = 'article'", on: url
-        ), 569)
+        ), 570)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM articles WHERE record_type = 'directory'", on: url
         ), 8)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 577)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url), 685)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 648)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM articles", on: url), 578)
+        let chunkCount = try TestSupport.scalarInt("SELECT count(*) FROM chunks", on: url)
+        XCTAssertEqual(chunkCount, try TestSupport.scalarInt(
+            "SELECT CAST(value AS INTEGER) FROM db_metadata WHERE key = 'chunk_count'", on: url
+        ))
+        XCTAssertEqual(try TestSupport.scalarInt(
+            "SELECT count(*) FROM chunks WHERE section NOT IN ('Bi-Tech örneği', 'Bi-Tech uygulama notu')", on: url
+        ), 881)
+        XCTAssertEqual(try TestSupport.scalarInt(
+            "SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid WHERE c.section IN ('Bi-Tech örneği', 'Bi-Tech uygulama notu')",
+            on: url
+        ), 0)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM chunks_fts", on: url), 844)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks_fts f JOIN chunks c ON c.id = f.rowid JOIN articles a ON a.id = c.article_id WHERE a.category_id = 'stories'",
             on: url
         ), 0)
-        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM sources", on: url), 548)
+        XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM sources", on: url), 549)
         XCTAssertEqual(try TestSupport.scalarInt("SELECT count(*) FROM emergency_cards", on: url), 0)
         XCTAssertEqual(try TestSupport.scalarInt(
             "SELECT count(*) FROM chunks WHERE length(trim(body)) = 0", on: url
@@ -54,7 +64,7 @@ final class KnowledgeStoreTests: XCTestCase {
                 XCTAssertFalse(body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 count += 1
             }
-            XCTAssertEqual(count, 685)
+            XCTAssertEqual(Int64(count), chunkCount)
         }
     }
 
@@ -62,7 +72,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let categories = try await KnowledgeStore.shared.categories()
         let roots = categories.filter { $0.parentID == nil }
         XCTAssertEqual(roots.count, 9)
-        XCTAssertEqual(roots.reduce(0) { $0 + $1.articleCount }, 577)
+        XCTAssertEqual(roots.reduce(0) { $0 + $1.articleCount }, 578)
         XCTAssertEqual(categories.count, 22)
         XCTAssertEqual(categories.first { $0.id == "biology-cell" }?.articleCount, 4)
         XCTAssertEqual(categories.first { $0.id == "physics-motion" }?.articleCount, 15)
@@ -93,7 +103,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let emptyPassages = try await store.searchPassages("", categoryID: nil)
         XCTAssertTrue(emptyPassages.isEmpty)
         let allEntries = try await store.search("", categoryID: nil)
-        XCTAssertEqual(allEntries.count, 577)
+        XCTAssertEqual(allEntries.count, 578)
         XCTAssertTrue(allEntries.prefix(8).allSatisfy(\.isSourceDirectory))
 
         let libraryMatches = try await store.search("İlk yardım", categoryID: nil)
@@ -126,7 +136,7 @@ final class KnowledgeStoreTests: XCTestCase {
         let lines = try String(contentsOf: url, encoding: .utf8)
             .split(whereSeparator: \.isNewline)
         XCTAssertEqual(lines.first, "query\texpected_titles")
-        XCTAssertEqual(lines.count - 1, 68)
+        XCTAssertEqual(lines.count - 1, 75)
 
         let store = KnowledgeStore.shared
         for line in lines.dropFirst() {

@@ -5,18 +5,19 @@ Durum: Fiziksel cihaz kabul akışları, CI/Simulator XCTest yürütmesi ve 20 s
 
 ## Güncel derleme ve paket kanıtı
 
-- **Yerel doğrulama:** `ef51607` sonrası afet hazırlığı içeriği ve kaynak denetimi güncellemeleri
+- **Cihaz derlemesi:** `0.0.1` · build `11`. Yenilenen mobil arayüz ve bölümlü çevrimdışı kütüphane iPhone 13’e imzalı olarak yüklendi.
 - **Bilgi paketi (`BiTech/knowledge.db`, şema v2):**
-  - Sayımlar: `577` toplam (`569` makale + `8` resmî kurum bağlantısı), `685` pasaj (`648` `chunks_fts`, `0` `stories` FTS satırı), `548` kaynak, `0` onaylı acil kart, `9` kök / `22` toplam kategori.
+  - İçerik sürümü `2026-12-20-c8ef9c4e`. İmzalı uygulama paketine gömülen dosya yerel bilgi paketiyle birebir eşleşti.
+  - Sayımlar: `578` toplam (`570` makale + `8` resmî kurum bağlantısı), `1.637` pasaj (`844` `chunks_fts`, `0` `stories` FTS satırı), `549` kaynak, `0` onaylı acil kart, `9` kök / `22` toplam kategori.
   - Okuma rafı: `11` özgün Türkçe tam metin (`StoryReaderView`, RAG indeksinden ayrı).
   - Görsel manifesti (`BiTech/LibraryImages/`): `330` başlık eşlemesi, `292` tekil dosya, `330/330` Wikimedia Commons `file_page_url` + lisans/yazar bilgisi, `0` ölü/sahipsiz kayıt.
   - Deterministik üretim: `SOURCE_DATE_EPOCH` ile byte düzeyinde aynı SHA-256 (`tools/test_build_db.py`).
 - **Otomatik doğrulama sonuçları:**
   - `python3 -m unittest tools/test_build_db.py`: `5/5` geçti
-  - `python3 tools/evaluate_retrieval.py`: `68/68` geçti
+  - `python3 tools/evaluate_retrieval.py`: `75/75` geçti
   - `ctest --preset debug`: `3/3` geçti (`bi-tech doctor` SQLite + GGUF başlıklarını doğruladı)
   - iOS `build-for-testing`: `** TEST BUILD SUCCEEDED **`
-  - Yerel Swift çekirdeğinde 68/68 sorgu ile rehber alıntısı, tam metin erişimi ve kritik yönlendirme doğrulandı. Güncel adayın iPhone kurulumu ve cihaz kabulü açık.
+  - Yerel Swift çekirdeğinde 75/75 sorgu ile rehber alıntısı, tam metin erişimi ve kritik yönlendirme doğrulandı. Fiziksel cihaz kabul akışları açık.
 
 ## Sabitlenen bağımlılıklar
 
@@ -34,10 +35,10 @@ Pratik rehberler yerel metinden gösterilir. Genel bilgi sorularında model yaln
 
 | Teslim maddesi | Durum | Kaydedilecek kanıt |
 | --- | --- | --- |
-| Cihaz kurulumu | Kuruldu (`ef51607`) | Apple Team, iPhone 13, iOS 27.3, `com.sopwit.BiTech` imzalı kurulum |
+| Cihaz kurulumu | Build `11` doğrulandı | iPhone 13 üzerinde `com.sopwit.BiTech`, sürüm `0.0.1` |
 | Yerel çıkarım | Kod hazır, ölçüm bekliyor | `llama.cpp b9180`, `Qwen3-1.7B-Q4_K_M`, `abort_callback`, Metal→CPU geri dönüş |
 | Uçak modu | Bekliyor | Mac bağlantısı olmadan yeniden açılış, arama ve düşük riskli yanıt |
 | Geri dönüşler | Birim testi hazır, cihaz testi bekliyor | Model eksik/bozuk, 2× disk kontrolü, bellek baskısı, arka plan, kritik sorgu |
-| Kaynak ve güvenlik | Paket doğrulandı | `577` kayıt, `330/330` görsel atıfı, `LicensesView`, `PrivacyInfo.xcprivacy`, `0` onaylı acil kart |
+| Kaynak ve güvenlik | Paket doğrulandı | `578` kayıt, `330/330` görsel atıfı, `LicensesView`, `PrivacyInfo.xcprivacy`, `0` onaylı acil kart |
 | Erişilebilirlik | Bekliyor | Dynamic Type, VoiceOver, klavye odağı ve farklı ekran boyutları |
 | Ölçümler | Bekliyor | En az 20 sorgu: soğuk/sıcak açılış, p95 arama (`< 300 ms`), ilk token, token/sn, tepe RAM (`≤ 2,0 GB`), kurulu boyut (`~1,2 GB`) |

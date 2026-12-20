@@ -57,6 +57,14 @@ def turkish_lower(text: str) -> str:
 
 
 CHUNK_WORDS = 160
+GUIDE_HEADINGS = (
+    "Ne işe yarar?",
+    "Hangi durumlarda kullanılır?",
+    "Nasıl uygulanır?",
+    "Süre ve takip",
+    "Sınırlar ve yardım",
+)
+EDITORIAL_SECTIONS = ("Bi-Tech örneği", "Bi-Tech uygulama notu")
 HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)\s*$")
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9])")
 ABBREVIATION = re.compile(r"\b(?:Dr|Prof|ör|örn|vb|vs|yakl|[A-ZÇĞİÖŞÜ])\.$", re.IGNORECASE)
@@ -154,6 +162,12 @@ def load_articles():
         }
 
     guides = tools / "practical-guides.tsv"
+    guide_details = {}
+    with (tools / "guide-details.tsv").open(encoding="utf-8", newline="") as content:
+        for title, *sections in csv.reader(content, delimiter="\t"):
+            if title in guide_details or len(sections) != len(GUIDE_HEADINGS) or not all(section.strip() for section in sections):
+                raise ValueError(f"Invalid guide details for {title}")
+            guide_details[title] = sections
     if guides.is_file():
         with guides.open(encoding="utf-8", newline="") as content:
             for category, title, body, *references in csv.reader(content, delimiter="\t"):
@@ -161,16 +175,23 @@ def load_articles():
                 reference, = references or [None]
                 if reference and not reference.startswith("https://"):
                     raise ValueError(f"Invalid reference for {title}")
+                sections = guide_details.pop(title, None)
+                if sections is None:
+                    raise ValueError(f"Missing guide details for {title}")
+                overview = "\n\n".join(
+                    f"## {heading}\n{text}" for heading, text in zip(GUIDE_HEADINGS, sections)
+                )
+                original = body.replace("\\n", "\n")
                 yield {
                     "title": title,
-                    "body": body.replace("\\n", "\n"),
+                    "body": f"{overview}\n\n## Ayrıntılar\n{original}",
                     "publisher": "Bi-Tech Pratik Rehberler",
                     "category": category,
                     "source_url": reference or "https://github.com/Sopwit/Bi-Tech",
-                    "revision_url": reference or f"urn:bitech:guide:{slug}",
+                    "revision_url": f"urn:bitech:guide:{slug}",
                     "history_url": None,
                     "authors": "Bi-Tech",
-                    "revision": "Pratik rehber v1",
+                    "revision": "Pratik rehber v2",
                     "license": "Bi-Tech Özgün Rehber (uzman onaylı değildir)",
                     "license_url": None,
                     "updated_at": "2026-12-20",
@@ -180,6 +201,8 @@ def load_articles():
                     "risk": "general",
                     "review_status": "editorial",
                 }
+    if guide_details:
+        raise ValueError(f"Guide details without published records: {', '.join(guide_details)}")
 
     reading_library = tools / "reading-library.md"
     for title, body in source_sections("", reading_library.read_text(encoding="utf-8")):
@@ -203,6 +226,15 @@ def load_articles():
             "risk": "general",
             "review_status": "editorial",
         }
+
+def load_editorial_notes(path: Path):
+    notes = {}
+    with path.open(encoding="utf-8", newline="") as content:
+        for title, example, context in csv.reader(content, delimiter="\t"):
+            if title in notes or not all(value.strip() for value in (title, example, context)):
+                raise ValueError(f"Invalid editorial note for {title}")
+            notes[title] = tuple(zip(EDITORIAL_SECTIONS, (example, context)))
+    return notes
 
 
 def load_approved_emergency_cards():
@@ -317,6 +349,7 @@ def main() -> None:
             seen_titles = set()
             seen_bodies = set()
             skipped_duplicates = []
+            editorial_notes = load_editorial_notes(ROOT / "tools" / "library-editorial.tsv")
             for article in load_articles():
                 title, body = article["title"], article["body"]
                 title_key = turkish_lower(title.strip())
@@ -330,9 +363,10 @@ def main() -> None:
                 seen_bodies.add(body_key)
                 category = article["category"]
                 sections = list(source_sections(title, body))
+                supplement = editorial_notes.pop(title, ())
                 display_body = "\n\n".join(
                     text if heading == title else f"{heading}\n\n{text}"
-                    for heading, text in sections
+                    for heading, text in (*sections, *supplement)
                 )
                 database.execute(
                     """INSERT INTO sources (
@@ -357,7 +391,7 @@ def main() -> None:
                 )
                 article_id = cursor.lastrowid
                 ordinal = 0
-                for heading, text in sections:
+                for heading, text in (*sections, *supplement):
                     for passage in split_passages(text):
                         ordinal += 1
                         digest = hashlib.sha256(passage.encode("utf-8")).hexdigest()
@@ -365,12 +399,15 @@ def main() -> None:
                             "INSERT INTO chunks(article_id, section, ordinal, body, sha256) VALUES (?, ?, ?, ?, ?)",
                             (article_id, heading, ordinal, passage, digest),
                         )
-                        if category != "stories":
+                        if category != "stories" and heading not in EDITORIAL_SECTIONS:
                             database.execute(
                                 "INSERT INTO chunks_fts(rowid, title, section, body, keywords) VALUES (?, ?, ?, ?, ?)",
                                 (cursor.lastrowid, turkish_lower(title), turkish_lower(heading),
                                  turkish_lower(passage), turkish_lower(keywords)),
                             )
+            if editorial_notes:
+                raise ValueError(f"Editorial notes without published records: {', '.join(editorial_notes)}")
+
             for card in load_approved_emergency_cards():
                 database.execute(
                     """INSERT INTO emergency_cards (
@@ -391,6 +428,8 @@ def main() -> None:
                 "tools/knowledge.tsv",
                 "tools/wikimedia-general.json",
                 "tools/practical-guides.tsv",
+                "tools/guide-details.tsv",
+                "tools/library-editorial.tsv",
                 "tools/reading-library.md",
                 "tools/institutional-sources.json",
                 "tools/library-scope.json",

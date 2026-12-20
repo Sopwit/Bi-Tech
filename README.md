@@ -23,10 +23,10 @@ Bi-Tech, internet bağlantısının olmadığı koşullarda (uçak modu, kırsal
 
 | Metrik | Değer |
 | --- | --- |
-| Toplam kayıt (`articles`) | **577** (`569` makale + `8` resmî kurum bağlantısı) |
-| Toplam pasaj (`chunks`) | **685** |
-| Arama indeksli pasaj (`chunks_fts`) | **648** (`stories` FTS satırı: **0**) |
-| Kaynak kaydı (`sources`) | **548** |
+| Toplam kayıt (`articles`) | **578** (`570` makale + `8` resmî kurum bağlantısı) |
+| Toplam pasaj (`chunks`) | **1.637** |
+| Arama indeksli pasaj (`chunks_fts`) | **844** (`stories` FTS satırı: **0**) |
+| Kaynak kaydı (`sources`) | **549** |
 | Ana / toplam kategori | **9** kök / **22** toplam |
 | Görsel manifesti (`LibraryImages`) | **330** eşleşmiş başlık, **292** tekil dosya (**330/330** Commons atıflı) |
 | Onaylı acil durum kartı (`emergency_cards`) | **0** *(gerçek uzman onayı bekleniyor)* |

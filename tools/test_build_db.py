@@ -50,6 +50,23 @@ class BuildDBTests(unittest.TestCase):
                 """
             ).fetchone()[0]
             self.assertEqual(stories_in_fts, 0)
+            guides = db.execute(
+                """
+                SELECT a.id, a.title FROM articles a JOIN sources s ON a.source_id = s.id
+                WHERE s.publisher = 'Bi-Tech Pratik Rehberler'
+                """
+            ).fetchall()
+            self.assertTrue(guides)
+            for article_id, title in guides:
+                headings = db.execute(
+                    "SELECT section FROM chunks WHERE article_id = ? ORDER BY ordinal",
+                    (article_id,),
+                ).fetchall()
+                self.assertEqual(
+                    list(dict.fromkeys(heading for heading, in headings))[:len(build_db.GUIDE_HEADINGS)],
+                    list(build_db.GUIDE_HEADINGS),
+                    title,
+                )
             # Every chunk sha256 must match body
             for body, digest in db.execute("SELECT body, sha256 FROM chunks"):
                 self.assertEqual(hashlib.sha256(body.encode("utf-8")).hexdigest(), digest)
