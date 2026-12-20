@@ -561,12 +561,14 @@ private fun AssistantScreen(
                                 systemPrompt = "Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın. Önceki bağlamı yalnızca ilgiliyse kullan. Nasıl yapılır sorularında somut adımlarla tarif et.",
                                 userPrompt = userPrompt,
                                 maxTokens = 768,
-                                onPartial = { partial -> streamingText = partial },
+                                onPartial = { partial ->
+                                    scope.launch(Dispatchers.Main) { streamingText = partial }
+                                },
                             )
                         }
                     } else null,
                     generateGrounded = if (modelReady) {
-                        { q, evidence ->
+                        grounded@{ q, evidence ->
                             val sources = evidence.mapIndexed { idx, item ->
                                 "[${idx + 1}] ${item.source.title}\n${item.text}"
                             }.joinToString("\n\n")
@@ -575,9 +577,9 @@ private fun AssistantScreen(
                                 systemPrompt = "Türkçe yanıtla. En fazla iki kısa kaynaklı iddia yaz. Biçim: kaynak_no|Türkçe cümle. Yetersizse 0 yaz.",
                                 userPrompt = "Soru: $q\n\nKaynaklar:\n$sources",
                                 maxTokens = 180,
-                            ) ?: return@answer null
-                            val proposed = ClaimVerifier.citedClaims(draft, evidence) ?: return@answer null
-                            if (proposed.isEmpty()) return@answer emptyList()
+                            ) ?: return@grounded null
+                            val proposed = ClaimVerifier.citedClaims(draft, evidence) ?: return@grounded null
+                            if (proposed.isEmpty()) return@grounded emptyList()
                             val review = proposed.mapIndexed { idx, c ->
                                 "${idx + 1}. İddia: ${c.text}\nDayanak: ${c.excerpt.orEmpty()}"
                             }.joinToString("\n\n")
@@ -586,7 +588,7 @@ private fun AssistantScreen(
                                 systemPrompt = "Yalnızca her iddia dayanağından açıkça çıkıyorsa EVET, aksi halde HAYIR yaz.",
                                 userPrompt = "Soru: $q\n\n$review",
                                 maxTokens = 8,
-                            ) ?: return@answer null
+                            ) ?: return@grounded null
                             if (ClaimVerifier.isAffirmativeVerdict(verdict)) proposed else null
                         }
                     } else null,
