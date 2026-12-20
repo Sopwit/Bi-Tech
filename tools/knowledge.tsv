@@ -1,0 +1,69 @@
+physics	2	Konum	Konum, bir cismin seçilen başlangıç noktasına ve koordinat eksenlerine göre nerede olduğunu belirtir. Başlangıç noktası değiştiğinde koordinat değişebilir. Cismin fiziksel yeri aynı kalabilir.
+physics	2	Yer değiştirme	Yer değiştirme, son konumdan ilk konum çıkarılarak bulunur. Yönü olan bir büyüklüktür. Başladığı yere dönen bir cismin aldığı yol sıfırdan büyük olsa bile yer değiştirmesi sıfırdır.
+physics	2	Ortalama sürat	Ortalama sürat, toplam yolun geçen toplam süreye bölümüdür. Yol boyunca sürat değişebilir. Bu büyüklük, toplam yer değiştirmeye dayanan ortalama hızdan farklıdır.
+physics	2	İvme	İvme, hızın zamanla değişimini anlatır. Cismin sürati sabit kalsa bile yönü değişiyorsa hızı değişir ve ivmesi olabilir. SI birimi metre bölü saniyenin karesidir.
+physics	3	Vektör	Vektör hem büyüklüğü hem de yönü olan bir niceliktir. Yatay ve düşey bileşenlerine ayrılabilir. Bileşenler, farklı yönlerdeki etkileri hesaplamayı kolaylaştırır.
+physics	3	Eğik atış	Hava direnci ihmal edildiğinde yerçekimi, atılan cismin düşey hızını değiştirir. Yatay hız sabit kalır. İki yöndeki hareket birleştirildiğinde eğri bir yörünge oluşur.
+physics	4	Kuvvet	Kuvvet, cisimler arasındaki itme veya çekme etkileşimidir. Bir cisme birden çok kuvvet etki edebilir. Hareketin nasıl değişeceğini kuvvetlerin vektörel toplamı belirler.
+physics	4	Eylemsizlik	Eylemsizlik, bir cismin hızındaki değişime karşı gösterdiği dirençtir. Kütle büyüdükçe aynı net kuvvetin oluşturduğu ivme azalır. Net kuvvet sıfırsa hız değişmez.
+physics	4	Kütle ve ağırlık	Kütle, cismin eylemsizliğinin ölçüsüdür. Ağırlık ise yerçekiminin cisme uyguladığı kuvvettir. Aynı cismin kütlesi sabit kalırken ağırlığı bulunduğu yere göre değişebilir.
+physics	4	Etki ve tepki	İki cisim etkileştiğinde birbirlerine eşit büyüklükte ve zıt yönlü kuvvet uygular. Bu kuvvetler ayrı cisimlere etki eder. Tek bir cisme uygulanan kuvvetleri toplarken iki kuvveti birbirinden çıkarmak doğru olmaz.
+physics	5	Sürtünme	Sürtünme, temas eden yüzeylerin göreli hareketine veya hareket etme eğilimine karşı koyar. Durgun ve kayan yüzeylerde farklı davranır. Yürüme sırasında ayak ile zemin arasındaki sürtünme hareket etmeyi mümkün kılar.
+physics	6	Merkezcil ivme	Dairesel yoldaki bir cismin hızının yönü sürekli değişir. Bu değişime karşılık gelen ivme merkeze doğrudur. Aynı yarıçapta sürat arttıkça gerekli merkezcil ivme büyür.
+physics	7	Mekanik iş	Bir kuvvetin yer değiştirme yönündeki bileşeni, cisim yer değiştirirken mekanik iş yapar. Kuvvet yer değiştirmeye dikse bu kuvvetin yaptığı iş sıfırdır. İş joule ile ölçülür.
+physics	7	Kinetik enerji	Kinetik enerji, cismin hareketinden kaynaklanan enerjidir. Klasik mekaniğin geçerli olduğu hızlarda kütleyle ve süratin karesiyle orantılıdır. Sürat iki katına çıktığında aynı cismin kinetik enerjisi dört katına çıkar.
+physics	7	Çekim potansiyel enerjisi	Dünya yüzeyine yakın ve yerçekimi yaklaşık sabitken bir cismi kaldırmak onun çekim potansiyel enerjisini artırır. Hesapta bir referans yüksekliği seçilir. Fiziksel karşılaştırmada enerji farkı kullanılır.
+physics	7	Güç	Güç, enerji aktarımının veya yapılan işin zaman başına miktarıdır. Aynı işi daha kısa sürede yapan düzenek daha yüksek ortalama güç kullanır. Bir watt, saniyede bir joule enerji aktarımına karşılık gelir.
+physics	8	Momentum	Klasik mekaniğe göre doğrusal momentum kütle ile hızın çarpımıdır. Hızın yönünü taşır. Bu nedenle iki cismin momentumları toplanırken yönler hesaba katılır.
+physics	8	İtme	İtme, bir kuvvetin belirli bir süre boyunca oluşturduğu momentum değişimidir. Aynı momentum değişimi daha uzun sürede gerçekleşirse ortalama kuvvetin büyüklüğü daha küçük olabilir.
+physics	8	Esnek çarpışma	Esnek çarpışmada toplam kinetik enerji korunur. Dış etkilerin ihmal edilebildiği iki cisimli sistemde toplam momentum da korunur. Gerçek çarpışmalarda bir miktar enerji şekil değişimi veya ısıya dönüşebilir.
+physics	9	Tork	Tork, bir kuvvetin bir eksen çevresinde döndürme etkisini anlatır. Bu etki, kuvvetin doğrultusuna ve eksenden olan dik uzaklığa bağlıdır. Kapıyı menteşeden uzakta itmenin daha kolay olması buna örnektir.
+physics	9	Kütle merkezi	Kütle merkezi, sistemdeki konumların kütleye göre ağırlıklı ortalamasıdır. Dış kuvvetlerin etkisi altında sistemin toplu öteleme hareketini tanımlamakta kullanılır. Bazı şekillerde cismin maddesinin dışında kalabilir.
+physics	10	Açısal momentum	Açısal momentum, seçilen bir eksen veya noktaya göre dönme hareketini tanımlar. Net dış tork yoksa sistemin toplam açısal momentumu korunur. Kütlenin dönme eksenine göre dağılımı dönme hızını etkileyebilir.
+physics	11	Yoğunluk	Yoğunluk, bir maddenin kütlesinin hacmine oranıdır. Aynı hacimdeki iki maddeden kütlesi büyük olanın ortalama yoğunluğu daha yüksektir. SI birimi kilogram bölü metreküptür.
+physics	11	Basınç	Basınç, bir yüzeye dik etki eden kuvvetin birim alana düşen miktarıdır. Kuvvet aynı kaldığında temas alanı küçülürse ortalama basınç artar. SI birimi pascaldır.
+physics	11	Kaldırma kuvveti	Durgun bir akışkana batırılan cisme yukarı yönlü kaldırma kuvveti etki eder. Bu kuvvetin büyüklüğü, cismin yer değiştirdiği akışkanın ağırlığına eşittir. Yüzen cisimde kaldırma kuvveti cismin ağırlığını dengeler.
+physics	12	Hacimsel debi	Hacimsel debi, bir kesitten birim zamanda geçen akışkan hacmidir. Kesit alanı ile kesite dik ortalama akış hızının çarpımına eşittir. Aynı debide dar kesitte akışın ortalama hızı daha yüksektir.
+physics	12	Viskozite	Viskozite, bir akışkanın birbirine göre kayan katmanlarının harekete gösterdiği iç dirençtir. Bal ve su farklı viskozitelere sahiptir. Sıcaklık değişimi birçok akışkanın viskozitesini değiştirir.
+physics	13	Sıcaklık	Sıcaklık, iki sistem arasındaki kendiliğinden ısı aktarımının yönünü belirlemeye yarar. Temas hâlindeki sistemler termal dengeye ulaştığında sıcaklıkları eşit olur. Aynı sıcaklıkta olmaları toplam iç enerjilerinin eşit olduğunu göstermez.
+physics	13	Termal genleşme	Birçok malzemenin boyutları sıcaklık arttıkça büyür. Genleşme miktarı malzemeye, başlangıç boyutuna ve sıcaklık farkına bağlıdır. Bu etki, köprülerde bırakılan genleşme boşluklarında dikkate alınır.
+physics	14	Isı iletimi	Isı iletiminde enerji, sıcaklık farkı nedeniyle bir malzeme içinden veya temas eden malzemeler arasında aktarılır. Malzemenin tamamının yer değiştirmesi gerekmez. Metal bir kaşığın sapının zamanla ısınması buna örnektir.
+physics	14	Taşınım	Taşınımda hareket eden akışkan, iç enerjiyi bir bölgeden başka bir bölgeye taşır. Akışkan hareketi yoğunluk farkından veya fan gibi bir etkiden kaynaklanabilir.
+physics	14	Isı ışıması	Isı ışımasında enerji elektromanyetik dalgalarla taşınır. Enerji aktarımı için madde gerekli değildir. Güneş'ten Dünya'ya enerji ulaşması bu mekanizmaya örnektir.
+physics	15	Termodinamiğin birinci yasası	Bir sistemin iç enerjisinin değişimi, sistem ile çevresi arasındaki ısı ve iş alışverişine bağlıdır. Isı ve iş, sistem sınırından enerji aktarımının iki yoludur.
+physics	16	Genlik	Genlik, salınım yapan bir niceliğin denge değerinden en büyük sapmasıdır. Daha büyük genlik, daha büyük sapma demektir. Salınımın bir döngüyü ne kadar sürede tamamladığını periyot belirtir.
+physics	16	Frekans	Frekans, birim zamanda gerçekleşen döngü sayısıdır. Bir hertz, saniyede bir döngü demektir. Düzenli bir salınımda periyot frekansın tersidir.
+physics	16	Dalga boyu	"Dalga boyu, düzenli bir dalgada aynı evredeki iki ardışık nokta arasındaki uzaklıktır. Örneğin, yan yana iki tepe arasındaki mesafe dalga boyuna eşittir. Bir tepeyle hemen yanındaki çukur arasındaki mesafe ise dalga boyunun yarısıdır.
+
+## Dalga boyu, frekans ve hız
+Düzenli bir dalganın hızı, dalga boyu ile frekansın çarpımına eşittir. Frekans, bir saniyede kaç döngü gerçekleştiğini söyler. Dalga boyu, bir döngünün uzayda ne kadar yer kapladığını anlatır. Hız aynı kalırken frekans artarsa dalga boyu küçülür.
+
+Örneğin bir dalganın frekansı 2 Hz ve dalga boyu 3 m ise yayılma hızı 6 m/s olur. Aynı ortamda yayılma hızı 6 m/s kalırken frekans 3 Hz olursa dalga boyu 2 m olur. Bu örnek, ortamın söz konusu frekans aralığında dalgaları aynı hızda taşıdığı varsayımına dayanır.
+
+## Bir çizimden dalga boyunu okuma
+Tek bir andaki dalga çiziminde yatay eksen konumu gösteriyorsa dalga boyunu iki ardışık tepenin yatay uzaklığından okuyabilirsiniz. Grafiğin yatay ekseni zaman ise iki tepe arasındaki uzaklık bir uzunluğu değil, periyodu verir. Düşey yönde tepe ile denge çizgisi arasındaki uzaklık genliktir. Bu nedenle çizimi yorumlarken önce eksenlerin hangi nicelikleri ve birimleri gösterdiğine bakılır.
+
+## Ölçümü birden fazla döngüyle yapma
+Bir çizimde ardışık iki tepenin yerini tam seçmek zor olabilir. Başlangıç ve bitiş olarak aynı evrede iki nokta seçip aradaki tam döngüleri saymak daha uzun bir ölçüm aralığı sağlar. Toplam yatay uzaklık, aradaki döngü sayısına bölünür. Örneğin birinci ve dördüncü tepe arasındaki aralık üç dalga boyudur. Uç noktaları saymak yerine aralarındaki aralıkları saymak gerekir. Düzensiz bir dalgada ise yan yana gelen tüm aralıkların eşit olması beklenmez.
+
+## Dalga ortam değiştirirse
+Bir kaynağın oluşturduğu düzenli dalga başka bir ortama geçtiğinde kaynak frekansı aynı kalabilir, fakat yayılma hızı değişebilir. Bu durumda dalga boyu da değişir. Hızın iki katına çıkması ve frekansın sabit kalması, dalga boyunun iki katına çıkması demektir. Bu ilişki, yansıma veya kırılma gibi olayları yorumlarken dalga boyu ile frekansın farklı nicelikler olduğunu hatırlatır."
+physics	17	Ses dalgası	Ses, bir ortamda yayılan mekanik dalgadır. Havada ses yayıldığında basınç ve yoğunluk yerel olarak değişir. Mekanik yayılma için ortam gerektiğinden ses boşlukta ilerlemez.
+physics	17	Doppler etkisi	Dalga kaynağının ve gözlemcinin birbirine göre hareketi, gözlenen frekansı değiştirebilir. Yaklaşan bir sirenin sesi genellikle daha tiz duyulur. Uzaklaşırken gözlenen frekans düşer.
+physics	18	Elektrik yükü	Elektrik yükü, maddelerin elektriksel etkileşime katılmasını sağlayan bir özelliktir. Aynı işaretli yükler iter, karşıt işaretli yükler çeker. Kapalı bir sistemde toplam elektrik yükü korunur.
+physics	18	Elektrik alan	Elektrik alan, bir noktadaki pozitif birim deneme yüküne etki edecek kuvveti ifade eder. Alanın hem büyüklüğü hem yönü vardır. Birden çok kaynağın alanı vektörel olarak toplanır.
+physics	19	Kondansatör	Kondansatör, aralarında yalıtkan boşluk veya malzeme bulunan iki iletkenle elektrik alanında enerji depolar. Kapasitans, belirli bir gerilim farkı için ayrılabilen yük miktarını belirler. Birimi faraddır.
+physics	20	Elektrik akımı	Elektrik akımı, belirli bir kesitten birim zamanda geçen net yükü ifade eder. Bir amper, saniyede bir coulomb yük geçişine karşılık gelir. Geleneksel akım yönü pozitif yükün hareket yönü olarak tanımlanır.
+physics	20	Elektriksel direnç	Direnç, bir elemanın elektrik akımına karşı gösterdiği etkiyi tanımlar. Ohmik elemanlarda belirli koşullarda gerilim ile akım orantılıdır. Bu oranın birimi ohmdur.
+physics	22	Manyetik alan	Manyetik alan, hareketli elektrik yükleri ve mıknatıslarla ilişkili vektörel bir alandır. Uygun koşullarda hareketli bir yüke, hareket doğrultusuna dik kuvvet uygulayabilir. Alanın SI birimi tesladır.
+physics	23	Elektromanyetik indüksiyon	Bir iletken çevrimden geçen manyetik akı değişirse çevrimde elektromotor kuvvet oluşur. Jeneratörler, hareket kullanarak manyetik akıyı değiştirir ve bu yolla elektrik enerjisi üretir.
+physics	25	Işığın yansıması	Düz ve düzgün bir yüzeyde yansıma açısı geliş açısına eşittir. Her iki açı da yüzeyin kendisinden değil, yüzeye dik olan normal doğrultusundan ölçülür.
+physics	25	Işığın kırılması	Işık, farklı kırılma indislerine sahip iki ortamın sınırını eğik geçtiğinde yön değiştirebilir. Kırılma miktarı geliş açısına ve iki ortamın kırılma indislerine bağlıdır.
+physics	27	Girişim	İki dalga aynı yerde karşılaştığında toplam sapma, ayrı dalgaların sapmalarının toplamıdır. Tepeler çakıştığında genlik güçlenebilir. Bir tepe bir çukurla çakıştığında genlik azalabilir.
+biology	8	Fotosentez	Fotosentez, ışık enerjisinin kimyasal süreçlerde kullanılmasını sağlar. Bitkilerde ışığa bağlı tepkimeler, karbondioksitten organik bileşik oluşturmak için gereken enerji taşıyıcılarının hazırlanmasına katkıda bulunur.
+biology	5	Hücre zarı	Hücre zarı hücrenin içini dış ortamdan ayırır. Lipit çift tabakası ve zar proteinleri, maddelerin hangi yollarla geçebileceğini belirler. Bazı geçişler enerji gerektirir.
+biology	5	Difüzyon	Difüzyonda parçacıkların rastgele hareketi, derişim farkı varsa yüksek derişimli bölgeden düşük derişimli bölgeye net taşınma oluşturur. Dengeye ulaşıldığında parçacıkların rastgele hareketi sürer.
+biology	5	Ozmoz	Ozmoz, suyun seçici geçirgen bir zar üzerinden net hareketidir. Zarın hangi maddelere geçirgen olduğu ve iki taraftaki çözeltilerin durumları hareketin yönünü etkiler.
+biology	46	Ekosistem	Ekosistem, canlı toplulukları ile bunların etkileştiği fiziksel ortamı kapsar. Enerji ekosistem boyunca aktarılır. Karbon ve su gibi maddeler canlı ve cansız bileşenler arasında döngü yapar.
+biology	46	Besin ağı	Besin ağı, canlılar arasındaki birden çok beslenme ilişkisini birlikte gösterir. Bir türün birden fazla besin kaynağı olabilir. Ağ gösterimi, bu ilişkileri tek bir besin zincirinden daha kapsamlı biçimde anlatır.
+biology	46	Su döngüsü	Su buharlaşma ve bitkilerden terleme yoluyla atmosfere geçebilir. Yoğunlaşma ve yağışla yüzeye dönen suyun bir bölümü toprağa sızar, bir bölümü yüzey akışıyla taşınır.

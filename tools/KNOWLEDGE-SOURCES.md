@@ -1,0 +1,42 @@
+# Bi-Tech Türkçe bilgi yazıları
+
+`knowledge.tsv`, temel fizik ve biyoloji üzerine 55 kısa Türkçe bilgi yazısı içerir. Satırlardaki bölüm numaraları aşağıdaki baskılara aittir. Bi-Tech metinleri özgün, kısa kavram özetleridir. Kaynak kitap bölümleri, alıştırmalar ve görseller pakete kopyalanmaz. Uygulama özetleri ve kaynak kaydını çevrim dışı gösterir.
+
+| Kod | Kaynak |
+| --- | --- |
+| physics | Paul Peter Urone ve Roger Hinrichs. OpenStax, *College Physics 2e*, 2. baskı. [Kitap ve atıf bilgileri](https://openstax.org/books/college-physics-2e/pages/preface) |
+| biology | Mary Ann Clark, Matthew Douglas ve Jung Choi. OpenStax, *Biology 2e*, 2. baskı. [Kitap ve atıf bilgileri](https://openstax.org/books/biology-2e/pages/preface) |
+
+OpenStax temelli `knowledge.tsv` arşiv özetleri [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) koşullarıyla dağıtılır. Uygulama kodunun GPLv3 lisansı ayrıdır. OpenStax kitap metni ve Bi-Tech pasaj gövdeleri model girdisine eklenmez. Cihazdaki model yalnızca sorguyu ve kısa makale/bölüm başlıklarını kullanarak en fazla iki aday sıra numarası seçer. Özet cümleleri yerel pasajlardan aynen alınır. Pasaj kimliği, hash ve birebir metin eşleşmesi denetlenir.
+
+## Vikipedi ve yeniden üretilebilir veri paketi
+
+`wikimedia-general.json`, Türkçe Vikipedi’den seçilen 45 genel bilgi girişinin editoryal anlık görüntüsüdür. Her giriş için sabit revizyon bağlantısı, katkı geçmişi, revizyon ve edinim tarihi, lisans ve metinde yapılan değişiklikler saklanır. Bu girişler [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) koşullarıyla sunulur. [Wikimedia yeniden kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)
+
+1. `tools/wiki-topics.tsv` listesine konu, kategori ve gerekirse üçüncü sütunda `wikibooks` proje anahtarı ekle. Bu liste genel bilgi içindir.
+2. `python3 tools/fetch_wikimedia.py --output /tmp/bitech-candidates.json` komutuyla adayları indir. Adaylar `pending` durumunda çıkar.
+3. Editoryal kontrolde konuyu, metni, lisansı ve revizyonu incele. Genel bilgi paketine uygun bulunanları `wikimedia-general.json` dosyasına `editorial` durumuyla ekle. Tıbbi veya kritik müdahale metinlerini bu pakete alma.
+4. `python3 tools/build_db.py` ile `BiTech/knowledge.db` üret. Üretici yalnızca `library-scope.json` kapsamındaki yazıları paketler. Başlıkları ve metinleri tekilleştirir, kaynakları ayrı tabloda saklar ve pasajlar için FTS5 indeksi üretir. Bu adım internet gerektirmez.
+
+## Kategori ve içerik durumu
+
+| Kategori | Konu yazısı | Kurum bağlantısı |
+| --- | ---: | ---: |
+| İlk yardım | 0 | 3 |
+| Doğal afetler | 7 | 0 |
+| Hayatta kalma | 3 | 0 |
+| Genel güvenlik | 0 | 2 |
+| Afet hazırlığı | 0 | 3 |
+| İletişim | 3 | 0 |
+| Hijyen ve sanitasyon | 3 | 0 |
+| Temel teknik bilgiler | 5 | 0 |
+
+Genel fizik ve biyoloji örneklerinin kapsam dışındaki kısmı kurulu kütüphaneden çıkarıldı. Afet, yön bulma, çevre, iletişim ve temel ekipmanla doğrudan ilgili 21 yazı kaldı. Önceki editoryal kaynak dosyaları arşiv olarak saklanır.
+
+AFAD, Türk Kızılay ve Sağlık Bakanlığı için sekiz kurum kaydı `institutional-sources.json` dosyasındadır. Uygulama kısa Bi-Tech açıklaması ve resmî bağlantıyı saklar. Kurum sayfasının metni kopyalanmaz, kaynak dizini kayıtları RAG adaylarına girmez ve resmî sayfaları açmak internet gerektirir. [AFAD ilk yardım dizini](https://www.afad.gov.tr/ilk-yardim), [Türk Kızılay eğitim merkezleri](https://ilkyardim.org.tr/ilk-yardim-egitim-merkezleri.html), [Sağlık Bakanlığı eğitim duyurusu](https://corumism.saglik.gov.tr/TR-380898/ilk-yardim-egitimlerimiz-devam-ediyor---ilk-yardim-hayat-kurtarir.html)
+
+Kritik konuların dört taslağı `emergency-card-drafts.json` dosyasında bekler. Bu dosya derleme hattının girdisi değildir. Onaylanmış müdahale metni, yetkili uzman incelemesi, kaynak sürümü ve yeniden dağıtım izni, bölge ve geçerlilik tarihi belgelendiğinde ayrı bir yayın kararı alınır. Bu sürümün `emergency_cards` tablosu boştur.
+
+## Bölümler ve pasajlar
+
+Makale kayıtları yayıncının ilgili bölüm özetine bağlanır. TSV biçimindeki çok satırlı içerikte `##` ile yazılan başlıklar yerel bölümleri tanımlar. Bir pasaj iki bölüm arasında uzanmaz. Üretici kısa paragrafları korur, uzun paragrafları tamamlanmış cümlelerden yaklaşık 160 kelimelik gruplara ayırır. Tek başına daha uzun olan cümle bütün tutulur. Her pasaj kendi sıra numarası, bölüm adı ve SHA-256 değeriyle kaydedilir. [Fizik kaynak bölümü](https://openstax.org/books/college-physics-2e/pages/16-section-summary) · [Biyoloji kaynak bölümü](https://openstax.org/books/biology-2e/pages/46-chapter-summary)

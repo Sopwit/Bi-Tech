@@ -1,0 +1,24 @@
+# iOS prototip teslim kaydı
+
+Sürüm adayı `v0.1.0-ios-prototype`. Cihaz doğrulaması ve kabul ölçümleri ertelendi. Sürüm etiketi henüz oluşturulmadı.
+
+| Teslim maddesi | Kaydedilecek kanıt |
+| --- | --- |
+| Cihaz kurulumu | Apple Team, iPhone 13, iOS sürümü, uygulama açılışı ve build kimliği |
+| Yerel çıkarım | llama.cpp sürümü, XCFramework hash'i, GGUF kimliği, lisans, dosya hash'i, context ve sampling |
+| Uçak modu | Mac bağlantısı olmadan yeniden açılış, çevrim dışı arama ve düşük riskli kaynaklı yanıt |
+| Geri dönüşler | Model eksik, DB/model bozuk, disk dolu, bellek baskısı, arka plan, kritik ve kaynak dışı sorgu |
+| Kaynak ve güvenlik | Bilgi paketi lisans envanteri, bölge ve revizyon, kritik kartlar için uzman onayı |
+| Erişilebilirlik | Dynamic Type, VoiceOver, klavye odağı ve farklı ekran boyutları |
+| Ölçümler | En az 20 sorgu, soğuk/sıcak açılışlar, p95 arama, ilk token, token/sn, tepe RAM ve kurulu/geçici boyut |
+
+Planlama eşikleri iPhone 13'te arama p95 < 300 ms, AI tepe RAM ≤ 1,5 GB ve yaklaşık 600 MB kurulu boyuttur. Kapsam, ölçüm yöntemi ve sonuçlar sürüm notuna işlenir. Kabul ölçütleri sağlandığında aday etiketlenir.
+
+## Sabitlenen bağımlılıklar
+
+| Bileşen | Sürüm ve kaynak | SHA-256 |
+| --- | --- | --- |
+| llama.cpp (MIT) | [b9180 iOS XCFramework](https://github.com/ggml-org/llama.cpp/releases/tag/b9180) | `179b2368059205c4a8451bdd05ed68a3752260450aeb377537a222afa98ee138` |
+| Qwen3 0.6B (Apache-2.0) | [Q4_K_M GGUF, 484.220.320 bayt](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/blob/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf) | `9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14` |
+
+Kaynak seçimi için 2048 token bağlam, greedy örnekleme ve en fazla 12 çıktı tokenı kullanılır. Çıkarım en fazla iki aday numarası döndürür. Görünen özet cümleleri, sayı ve birimleriyle birlikte SQLite pasajından aynen alınır. Her cümlenin pasaj kimliği, SHA-256 ve birebir metin eşleşmesi doğrulanır.

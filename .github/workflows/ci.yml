@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cli-and-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Build offline knowledge database
+        run: python3 tools/build_db.py
+      - name: Validate knowledge database
+        run: |
+          python3 - <<'PY'
+          import hashlib, sqlite3
+          db = sqlite3.connect("BiTech/knowledge.db")
+          assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+          assert db.execute("SELECT count(*) FROM categories WHERE parent_id IS NULL").fetchone()[0] == 8
+          assert db.execute("SELECT count(*) FROM articles WHERE record_type = 'article'").fetchone()[0] == 21
+          assert db.execute("SELECT count(*) FROM articles WHERE record_type = 'directory'").fetchone()[0] == 8
+          assert db.execute("SELECT count(*) FROM emergency_cards").fetchone()[0] == 0
+          for body, digest in db.execute("SELECT body, sha256 FROM chunks"):
+              assert hashlib.sha256(body.encode("utf-8")).hexdigest() == digest
+          assert db.execute("SELECT count(*) FROM chunks_fts WHERE chunks_fts MATCH 'pusula'").fetchone()[0] > 0
+          PY
+      - name: Configure CLI
+        run: cmake --preset debug
+      - name: Build CLI
+        run: cmake --build --preset debug
+      - name: Test CLI
+        run: ctest --preset debug
+
+  ios-simulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache llama.cpp XCFramework
+        uses: actions/cache@v4
+        with:
+          path: |
+            Vendor/llama.xcframework
+            Vendor/llama-artifact.sha256
+          key: llama-xcframework-b9180
+      - name: Install pinned llama.cpp XCFramework
+        run: python3 tools/install_llama.py
+      - name: Build offline knowledge database
+        run: python3 tools/build_db.py
+      - name: Build iOS app for Simulator
+        run: >-
+          xcodebuild
+          -project BiTech.xcodeproj
+          -scheme BiTech
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build/DerivedData
+          CODE_SIGNING_ALLOWED=NO
+          build

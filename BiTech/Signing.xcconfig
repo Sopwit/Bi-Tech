@@ -1,0 +1,2 @@
+// Local Apple Developer team configuration for physical device builds.
+#include? "Signing.local.xcconfig"

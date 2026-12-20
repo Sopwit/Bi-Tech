@@ -1,0 +1,46 @@
+[
+  {
+    "id": "draft-serious-injury",
+    "topic": "Ciddi yaralanma ve kanama",
+    "source_ids": ["afad-first-aid", "moh-first-aid-training"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "expires_at": null
+  },
+  {
+    "id": "draft-burns",
+    "topic": "Yanık ve elektrik yaralanması",
+    "source_ids": ["afad-first-aid", "moh-child-safety"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "expires_at": null
+  },
+  {
+    "id": "draft-poisoning",
+    "topic": "Zehirlenme",
+    "source_ids": ["afad-first-aid"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "expires_at": null
+  },
+  {
+    "id": "draft-structural-fire",
+    "topic": "Bina yangını",
+    "source_ids": ["afad-fire"],
+    "region": "TR",
+    "language": "tr",
+    "review_status": "draft",
+    "reviewer": null,
+    "approved_text": null,
+    "expires_at": null
+  }
+]

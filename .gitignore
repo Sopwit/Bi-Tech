@@ -1,0 +1,15 @@
+/build/
+/.venv/
+/models/
+/packages/
+/DerivedData/
+/BiTech/core.db
+/BiTech/knowledge.db
+xcuserdata/
+/Vendor/llama.xcframework/
+/Vendor/llama-artifact.sha256
+/Vendor/.llama-*/
+.DS_Store
+__pycache__/
+*.pyc
+/BiTech/Signing.local.xcconfig

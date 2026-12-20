@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.23)
+project(BiTech VERSION 0.0.1 LANGUAGES CXX)
+
+add_executable(bi-tech apps/cli/main.cpp)
+target_compile_features(bi-tech PRIVATE cxx_std_20)
+set_target_properties(bi-tech PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_definitions(bi-tech PRIVATE BITECH_VERSION="${PROJECT_VERSION}")
+
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME cli_help COMMAND bi-tech --help)
+    set_tests_properties(cli_help PROPERTIES PASS_REGULAR_EXPRESSION "Kullanım")
+    add_test(NAME cli_version COMMAND bi-tech --version)
+    set_tests_properties(cli_version PROPERTIES PASS_REGULAR_EXPRESSION "Bi-Tech ${PROJECT_VERSION}")
+    add_test(NAME cli_doctor COMMAND bi-tech doctor)
+    set_tests_properties(cli_doctor PROPERTIES PASS_REGULAR_EXPRESSION "Çevrim dışı CLI")
+endif()

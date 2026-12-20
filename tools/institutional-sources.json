@@ -1,0 +1,66 @@
+[
+  {
+    "id": "afad-first-aid",
+    "category": "first-aid",
+    "publisher": "AFAD",
+    "title": "AFAD — İlk yardım konu dizini",
+    "url": "https://www.afad.gov.tr/ilk-yardim",
+    "description": "AFAD’ın ilk yardım başlıklarını bir araya getirdiği resmî kaynak dizini."
+  },
+  {
+    "id": "kizilay-first-aid-training",
+    "category": "first-aid",
+    "publisher": "Türk Kızılay",
+    "title": "Türk Kızılay — İlk yardım eğitim merkezleri",
+    "url": "https://ilkyardim.org.tr/ilk-yardim-egitim-merkezleri.html",
+    "description": "İl bazında ilk yardım eğitim merkezi aramak için Türk Kızılay kaynak sayfası."
+  },
+  {
+    "id": "moh-first-aid-training",
+    "category": "first-aid",
+    "publisher": "T.C. Sağlık Bakanlığı · Çorum İl Sağlık Müdürlüğü",
+    "title": "Sağlık Bakanlığı — İlk yardım eğitimleri",
+    "url": "https://corumism.saglik.gov.tr/TR-380898/ilk-yardim-egitimlerimiz-devam-ediyor---ilk-yardim-hayat-kurtarir.html",
+    "description": "İlk yardım eğitimleri ve toplum bilgilendirmesi hakkında İl Sağlık Müdürlüğü duyurusu."
+  },
+  {
+    "id": "afad-fire",
+    "category": "safety",
+    "publisher": "AFAD",
+    "title": "AFAD — Yangın güvenliği",
+    "url": "https://afad.gov.tr/afadem/yangin",
+    "description": "Ev ve çevre yangınlarına ilişkin AFAD eğitim materyalinin kaynak sayfası."
+  },
+  {
+    "id": "moh-child-safety",
+    "category": "safety",
+    "publisher": "T.C. Sağlık Bakanlığı · Halk Sağlığı Genel Müdürlüğü",
+    "title": "Sağlık Bakanlığı — Çocuk güvenliği eğitim dokümanı",
+    "url": "https://hsgm.saglik.gov.tr/depo/birimler/cocuk-ergen-sagligi-db/Dokumanlar/Egitim_Dokumanlari/Halk/Cocuk_Guvenliginin_Saglanmasi_Programi_Halk_Egitimi.pdf",
+    "description": "Çocuk güvenliği ve ev kazalarını önleme başlıklarını kapsayan kurum eğitim dokümanının bağlantısı."
+  },
+  {
+    "id": "afad-emergency-kit",
+    "category": "preparedness",
+    "publisher": "AFAD",
+    "title": "AFAD — Afet ve acil durum çantası",
+    "url": "https://www.afad.gov.tr/afet-ve-acil-durum-cantasi-nasil-hazirlanmali",
+    "description": "Afet ve acil durum çantası planlaması için AFAD’ın yayımladığı başvuru sayfası."
+  },
+  {
+    "id": "afad-household-plan",
+    "category": "preparedness",
+    "publisher": "AFAD · Bursa İl Müdürlüğü",
+    "title": "AFAD — Aile afet planı",
+    "url": "https://bursa.afad.gov.tr/afete-hazir-aile",
+    "description": "Hane düzeyinde afet hazırlığı ve aile planı üzerine AFAD bilgilendirme sayfası."
+  },
+  {
+    "id": "kizilay-disaster-management",
+    "category": "preparedness",
+    "publisher": "Türk Kızılay",
+    "title": "Türk Kızılay — Afet yönetimi",
+    "url": "https://www.kizilay.org.tr/neler-yapiyoruz/afet-yonetimi",
+    "description": "Türk Kızılay’ın afet yönetimi, hazırlık ve destek çalışmalarına ilişkin kurum sayfası."
+  }
+]

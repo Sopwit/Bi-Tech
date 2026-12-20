@@ -1,0 +1,360 @@
+import CryptoKit
+import Foundation
+import NaturalLanguage
+import SQLite3
+
+struct PassageEvidence: Sendable {
+    let id: Int64
+    let section: String
+    let ordinal: Int
+}
+
+struct Article: Identifiable, Sendable {
+    let articleID: Int64
+    let passage: PassageEvidence?
+    var id: String {
+        if let passage { return "passage-\(passage.id)" }
+        return "article-\(articleID)"
+    }
+    let title: String
+    let text: String
+    let source: String
+    let revision: String
+    let sourceURL: URL?
+    let category: String
+    let license: String
+    let licenseURL: URL?
+    let sourceHistoryURL: URL?
+    let authors: String
+    let sourceUpdatedAt: String
+    let sourceRetrievedAt: String?
+    let sourceChanges: String
+    let isSourceDirectory: Bool
+}
+
+struct LibraryCategory: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let parentID: String?
+    let articleCount: Int
+}
+
+struct EmergencyCard: Identifiable, Sendable {
+    let id: Int64
+    let topic: String
+    let text: String
+    let source: String
+    let sourceURL: URL
+    let sourceRevision: String
+    let license: String
+    let reviewedAt: String
+    let expiresAt: String
+}
+
+actor KnowledgeStore {
+    static let shared = KnowledgeStore()
+
+    private static let questionWords: Set<Substring> = [
+        "nedir", "nasıl", "ne", "demek", "nelerdir", "bir", "ve", "ile", "hakkında", "çalışır"
+    ]
+
+    private static func searchWords(in text: String) -> [Substring] {
+        let normalized = text.lowercased(with: Locale(identifier: "tr"))
+        return normalized.split { !$0.isLetter && !$0.isNumber }
+            .filter { !questionWords.contains($0) }
+    }
+
+    private enum StoreError: Error {
+        case missingDatabase, openFailed, queryFailed
+    }
+
+    private func openDatabase() throws -> OpaquePointer {
+        guard let path = Bundle.main.path(forResource: "knowledge", ofType: "db") else {
+            throw StoreError.missingDatabase
+        }
+
+        var database: OpaquePointer?
+        guard sqlite3_open_v2(path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+              let database else {
+            sqlite3_close(database)
+            throw StoreError.openFailed
+        }
+        return database
+    }
+
+    func categories() throws -> [LibraryCategory] {
+        let database = try openDatabase()
+        defer { sqlite3_close(database) }
+
+        let sql = """
+            WITH indexed_articles AS (
+                SELECT DISTINCT a.id, a.category_id
+                FROM chunks_fts
+                JOIN chunks c ON c.id = chunks_fts.rowid
+                JOIN articles a ON a.id = c.article_id
+                WHERE length(trim(c.body)) > 0 AND a.review_status = 'editorial'
+                  AND (a.risk = 'general' OR a.record_type = 'directory')
+            )
+            SELECT category.id, category.name, category.parent_id, COUNT(DISTINCT a.id)
+            FROM categories category
+            JOIN categories leaf ON leaf.id = category.id OR leaf.parent_id = category.id
+            LEFT JOIN indexed_articles a ON a.category_id = leaf.id
+            GROUP BY category.id, category.name, category.parent_id, category.sort_order
+            ORDER BY category.parent_id IS NOT NULL, category.sort_order, category.id
+            """
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+
+        var categories: [LibraryCategory] = []
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            try Task.checkCancellation()
+            if let id = sqlite3_column_text(statement, 0),
+               let name = sqlite3_column_text(statement, 1) {
+                categories.append(LibraryCategory(
+                    id: String(cString: id),
+                    name: String(cString: name),
+                    parentID: sqlite3_column_text(statement, 2).map { String(cString: $0) },
+                    articleCount: Int(sqlite3_column_int64(statement, 3))
+                ))
+            }
+            result = sqlite3_step(statement)
+        }
+        guard result == SQLITE_DONE else { throw StoreError.queryFailed }
+        return categories
+    }
+
+    func approvedEmergencyCards(region: String) throws -> [EmergencyCard] {
+        let database = try openDatabase()
+        defer { sqlite3_close(database) }
+        let sql = """
+            SELECT id, topic, approved_text, source, source_url, source_revision,
+                   license, reviewed_at, expires_at
+            FROM emergency_cards
+            WHERE region = ?1 AND language = 'tr' AND review_status = 'approved'
+              AND date(reviewed_at) <= date('now') AND date(expires_at) > date('now')
+              AND length(trim(reviewer)) > 0 AND length(trim(approved_text)) > 0
+              AND length(trim(source)) > 0 AND length(trim(source_revision)) > 0
+              AND length(trim(license)) > 0 AND length(trim(topic)) > 0
+            ORDER BY topic, id
+            """
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
+              sqlite3_bind_text(statement, 1, region, -1, transient) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+
+        func column(_ index: Int32) -> String {
+            guard let bytes = sqlite3_column_text(statement, index) else { return "" }
+            return String(cString: bytes)
+        }
+
+        var cards: [EmergencyCard] = []
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            try Task.checkCancellation()
+            if let url = URL(string: column(4)), url.scheme == "https", url.host != nil {
+                cards.append(EmergencyCard(
+                    id: sqlite3_column_int64(statement, 0), topic: column(1),
+                    text: column(2), source: column(3), sourceURL: url,
+                    sourceRevision: column(5), license: column(6),
+                    reviewedAt: column(7), expiresAt: column(8)
+                ))
+            }
+            result = sqlite3_step(statement)
+        }
+        guard result == SQLITE_DONE else { throw StoreError.queryFailed }
+        return cards
+    }
+
+    func search(_ input: String, categoryID: String? = nil) throws -> [Article] {
+        try search(input, categoryID: categoryID, passages: false)
+    }
+
+    func searchPassages(_ input: String, categoryID: String?) throws -> [Article] {
+        try search(input, categoryID: categoryID, passages: true)
+    }
+
+    private func search(_ input: String, categoryID: String?, passages: Bool) throws -> [Article] {
+        let database = try openDatabase()
+        defer { sqlite3_close(database) }
+
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = Self.searchWords(in: String(trimmed.prefix(128)))
+        if words.isEmpty && (!trimmed.isEmpty || passages) { return [] }
+
+        let available = passages
+            ? "a.risk = 'general' AND a.record_type = 'article'"
+            : "(a.risk = 'general' OR a.record_type = 'directory')"
+        let sql: String
+        if words.isEmpty {
+            sql = """
+                SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,
+                       COALESCE(parent.name || ' / ', '') || category.name, s.license, NULL, NULL, NULL,
+                       s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type
+                FROM articles a
+                JOIN sources s ON s.id = a.source_id
+                JOIN categories category ON category.id = a.category_id
+                LEFT JOIN categories parent ON parent.id = category.parent_id
+                WHERE \(available) AND a.review_status = 'editorial'
+                  AND (?1 IS NULL OR category.id = ?1 OR category.parent_id = ?1)
+                ORDER BY CASE a.record_type WHEN 'directory' THEN 0 ELSE 1 END, a.id LIMIT 100
+                """
+        } else {
+            sql = """
+                SELECT a.id, a.title, \(passages ? "c.body" : "a.body"), s.publisher, s.revision, s.revision_url,
+                       COALESCE(parent.name || ' / ', '') || category.name, s.license, c.id, c.section, c.ordinal,
+                       s.license_url, s.history_url, s.authors, s.updated_at, s.retrieved_at, s.changes, a.record_type
+                FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
+                JOIN articles a ON a.id = c.article_id
+                JOIN sources s ON s.id = a.source_id
+                JOIN categories category ON category.id = a.category_id
+                LEFT JOIN categories parent ON parent.id = category.parent_id
+                WHERE chunks_fts MATCH ?2 AND \(available) AND a.review_status = 'editorial'
+                  AND (?1 IS NULL OR category.id = ?1 OR category.parent_id = ?1)
+                ORDER BY bm25(chunks_fts, 5.0, 3.0, 1.0, 0.1), a.id, c.ordinal
+                """
+        }
+
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        if let categoryID,
+           sqlite3_bind_text(statement, 1, categoryID, -1, transient) != SQLITE_OK {
+            throw StoreError.queryFailed
+        }
+
+        if !words.isEmpty {
+            let expression = words.prefix(12).map { "\"\($0)\"" }.joined(separator: " AND ")
+            guard sqlite3_bind_text(statement, 2, expression, -1, transient) == SQLITE_OK else {
+                throw StoreError.queryFailed
+            }
+        }
+
+        func column(_ index: Int32) -> String {
+            guard let bytes = sqlite3_column_text(statement, index) else { return "" }
+            return String(cString: bytes)
+        }
+
+        var articles: [Article] = []
+        var seenArticles: Set<Int64> = []
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            try Task.checkCancellation()
+            let articleID = sqlite3_column_int64(statement, 0)
+            if !passages && !seenArticles.insert(articleID).inserted {
+                result = sqlite3_step(statement)
+                continue
+            }
+            let evidence: PassageEvidence? = passages ? PassageEvidence(
+                id: sqlite3_column_int64(statement, 8),
+                section: column(9),
+                ordinal: Int(sqlite3_column_int64(statement, 10))
+            ) : nil
+            articles.append(Article(
+                articleID: articleID,
+                passage: evidence,
+                title: column(1),
+                text: column(2),
+                source: column(3),
+                revision: column(4),
+                sourceURL: URL(string: column(5)),
+                category: column(6),
+                license: column(7),
+                licenseURL: sqlite3_column_type(statement, 11) == SQLITE_NULL ? nil : URL(string: column(11)),
+                sourceHistoryURL: sqlite3_column_type(statement, 12) == SQLITE_NULL ? nil : URL(string: column(12)),
+                authors: column(13),
+                sourceUpdatedAt: column(14),
+                sourceRetrievedAt: sqlite3_column_type(statement, 15) == SQLITE_NULL ? nil : column(15),
+                sourceChanges: column(16),
+                isSourceDirectory: column(17) == "directory"
+            ))
+            if passages && articles.count == 5 { return articles }
+            if !passages && !words.isEmpty && articles.count == 20 { return articles }
+            result = sqlite3_step(statement)
+        }
+        guard result == SQLITE_DONE else { throw StoreError.queryFailed }
+        return articles
+    }
+
+    func verifiedClaims(for sources: [Article], query: String) throws -> [GroundedClaim]? {
+        let database = try openDatabase()
+        defer { sqlite3_close(database) }
+        let sql = "SELECT body, sha256, section, ordinal FROM chunks WHERE id = ?1 AND article_id = ?2"
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.queryFailed
+        }
+
+        let queryWords = Set(Self.searchWords(in: String(query.prefix(128))))
+        var claims: [GroundedClaim] = []
+        var seenText: Set<String> = []
+        for source in sources {
+            try Task.checkCancellation()
+            guard !source.isSourceDirectory, let passage = source.passage, source.sourceURL?.scheme == "https",
+                  sqlite3_reset(statement) == SQLITE_OK,
+                  sqlite3_bind_int64(statement, 1, passage.id) == SQLITE_OK,
+                  sqlite3_bind_int64(statement, 2, source.articleID) == SQLITE_OK else { return nil }
+
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return nil }
+            guard result == SQLITE_ROW else { throw StoreError.queryFailed }
+            guard let body = sqlite3_column_text(statement, 0),
+                  let hash = sqlite3_column_text(statement, 1),
+                  let section = sqlite3_column_text(statement, 2) else { return nil }
+            let authoritativeText = String(cString: body)
+            let digest = SHA256.hash(data: Data(authoritativeText.utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            guard authoritativeText.utf8.elementsEqual(source.text.utf8),
+                  digest == String(cString: hash), passage.section == String(cString: section),
+                  passage.ordinal == Int(sqlite3_column_int64(statement, 3)),
+                  let claim = Self.extractClaim(from: authoritativeText, queryWords: queryWords),
+                  authoritativeText.range(of: claim, options: .literal) != nil else { return nil }
+            if seenText.insert(claim).inserted {
+                claims.append(GroundedClaim(text: claim, source: source))
+            }
+        }
+        return claims.isEmpty ? nil : claims
+    }
+
+    private static func extractClaim(from text: String, queryWords: Set<Substring>) -> String? {
+        let paragraphs = text.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard var paragraph = paragraphs.first else { return nil }
+        var bestScore = queryWords.intersection(searchWords(in: paragraph)).count
+        for candidate in paragraphs.dropFirst() {
+            let score = queryWords.intersection(searchWords(in: candidate)).count
+            if score > bestScore {
+                paragraph = candidate
+                bestScore = score
+            }
+        }
+        if paragraph.count <= 760 { return paragraph }
+
+        // Keep a contiguous span of whole sentences so quantities, units and
+        // qualifiers remain exactly as written in the local passage.
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = paragraph
+        tokenizer.setLanguage(.turkish)
+        var end = paragraph.startIndex
+        tokenizer.enumerateTokens(in: paragraph.startIndex..<paragraph.endIndex) { sentence, _ in
+            guard paragraph.distance(from: paragraph.startIndex, to: sentence.upperBound) <= 760 else {
+                return false
+            }
+            end = sentence.upperBound
+            return true
+        }
+        return end == paragraph.startIndex ? nil : String(paragraph[..<end])
+    }
+}

@@ -1,0 +1,121 @@
+import CryptoKit
+import Foundation
+
+struct InstalledModel: Sendable {
+    let bytes: Int64
+    let sha256: String
+}
+
+actor ModelStorage {
+    static let shared = ModelStorage()
+    static let recommendedSHA256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
+    private static let recommendedBytes = 484_220_320
+
+    enum ImportError: LocalizedError {
+        case invalidHash, invalidFile, insufficientSpace, changedFile, hashMismatch
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidHash: "Kaynağınızın 64 karakterli SHA-256 değerini girin."
+            case .invalidFile: "Geçerli bir GGUF dosyası seçin."
+            case .insufficientSpace: "Modeli aktarmak için yeterli boş alan yok."
+            case .changedFile: "Dosya aktarım sırasında değişti."
+            case .hashMismatch: "Dosya, beklenen SHA-256 değeriyle eşleşmiyor."
+            }
+        }
+    }
+
+    private func directory() throws -> URL {
+        var directory = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true
+        ).appendingPathComponent("BiTech/Models", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        return directory
+    }
+
+    func installedBytes() throws -> Int64? {
+        let url = try directory().appendingPathComponent("active.gguf")
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
+    }
+
+    func selectEvidence(query: String, candidates: [Article]) throws -> [Int]? {
+        let url = try directory().appendingPathComponent("active.gguf")
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try InferenceEngine.selectEvidence(modelURL: url, query: query, candidates: candidates)
+    }
+
+    func remove() throws {
+        let url = try directory().appendingPathComponent("active.gguf")
+        if FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    func install(_ source: URL, expectedHash: String) throws -> InstalledModel {
+        let expected = expectedHash.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard expected.utf8.count == 64, expected.utf8.allSatisfy({
+            (48...57).contains($0) || (97...102).contains($0)
+        }) else { throw ImportError.invalidHash }
+
+        let granted = source.startAccessingSecurityScopedResource()
+        defer { if granted { source.stopAccessingSecurityScopedResource() } }
+        let properties = try source.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard source.pathExtension.lowercased() == "gguf",
+              properties.isRegularFile == true,
+              let fileSize = properties.fileSize, fileSize > 24 else { throw ImportError.invalidFile }
+        if expected == Self.recommendedSHA256 && fileSize != Self.recommendedBytes {
+            throw ImportError.invalidFile
+        }
+
+        let directory = try directory()
+        let capacity = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let available = capacity.volumeAvailableCapacityForImportantUsage, available < Int64(fileSize) {
+            throw ImportError.insufficientSpace
+        }
+
+        let staged = directory.appendingPathComponent(UUID().uuidString)
+        let destination = directory.appendingPathComponent("active.gguf")
+        let manager = FileManager.default
+        guard manager.createFile(atPath: staged.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        defer { try? manager.removeItem(at: staged) }
+
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let output = try FileHandle(forWritingTo: staged)
+        defer { try? output.close() }
+        guard let magic = try input.read(upToCount: 4), magic == Data("GGUF".utf8) else {
+            throw ImportError.invalidFile
+        }
+
+        var hash = SHA256()
+        hash.update(data: magic)
+        try output.write(contentsOf: magic)
+        var bytes = 4
+        while let block = try input.read(upToCount: 1 << 20), !block.isEmpty {
+            try Task.checkCancellation()
+            guard block.count <= fileSize - bytes else { throw ImportError.changedFile }
+            hash.update(data: block)
+            try output.write(contentsOf: block)
+            bytes += block.count
+        }
+        guard bytes == fileSize else { throw ImportError.changedFile }
+        let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+        guard digest == expected else { throw ImportError.hashMismatch }
+        try output.synchronize()
+        try Task.checkCancellation()
+
+        if manager.fileExists(atPath: destination.path) {
+            _ = try manager.replaceItemAt(destination, withItemAt: staged)
+        } else {
+            try manager.moveItem(at: staged, to: destination)
+        }
+        return InstalledModel(bytes: Int64(bytes), sha256: digest)
+    }
+}
