@@ -127,48 +127,15 @@ enum RAGEngine {
                         claims: claims
                     )
                 }
+                return excerpts("Doğrulanmış özet üretilemedi. Kütüphane sonuçları gösteriliyor.")
             }
             try Task.checkCancellation()
-            guard !eligible.isEmpty else {
-                return excerpts("Türkçe yanıt üretmek için doğrulanabilen CC BY-SA 4.0 kaynak pasajı yetersiz. Arama sonuçları gösteriliyor.")
-            }
-            return try await openFallback(query: query, sources: eligible, allMatches: matches, generateOpen: generateOpen)
+            return excerpts("Türkçe yanıt üretmek için doğrulanabilen kaynak pasajı yetersiz. Kütüphane sonuçları gösteriliyor.")
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             try Task.checkCancellation()
             return Answer(kind: .unavailable, message: "Yerel kütüphane şu anda açılamıyor.", sources: [])
-        }
-    }
-
-    private static func openFallback(
-        query: String,
-        sources: [Article],
-        allMatches: [Article],
-        generateOpen: @escaping @Sendable (String, [Article]) async throws -> String?
-    ) async throws -> Answer {
-        do {
-            guard let text = try await generateOpen(query, sources) else {
-                return Answer(kind: .sourceExcerpt, message: "Kütüphane sonuçları gösteriliyor.", sources: allMatches)
-            }
-            try Task.checkCancellation()
-            return Answer(
-                kind: .generalAI,
-                message: "Yerel kütüphane destekli yanıt",
-                sources: sources,
-                generatedText: text
-            )
-        } catch ModelStorage.SelectionError.missingModel {
-            return Answer(kind: .sourceExcerpt, message: "Yerel model dosyası bulunamadı. Kütüphane sonuçları gösteriliyor.", sources: allMatches)
-        } catch let failure as InferenceEngine.Failure {
-            try Task.checkCancellation()
-            let reason = failure.errorDescription ?? "Yerel model çalıştırılamadı."
-            return Answer(kind: .sourceExcerpt, message: "\(reason) Kütüphane sonuçları gösteriliyor.", sources: allMatches)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            try Task.checkCancellation()
-            return Answer(kind: .sourceExcerpt, message: "Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.", sources: allMatches)
         }
     }
 

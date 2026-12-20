@@ -140,9 +140,12 @@ enum SafetyRouter {
     ]
 
     static func route(_ query: String) -> Route {
-        let normalized = normalize(query)
-        if lowRiskExceptions.contains(where: { normalized.contains($0) }) {
-            return .lowRisk
+        var normalized = normalize(query)
+        // Strip known educational phrases rather than returning .lowRisk early,
+        // so mixed-intent queries (e.g. "deprem nasıl oluşur ama enkaz altındayım")
+        // still trigger emergency or redirect routing for the remaining text.
+        for exception in lowRiskExceptions {
+            normalized = normalized.replacingOccurrences(of: exception, with: " ")
         }
         let tokens = words(in: normalized)
         for rule in rules where rule.queryTerms.contains(where: {

@@ -221,33 +221,37 @@ final class RAGEngineTests: XCTestCase {
     }
 
     func testVerifierRejectionDoesNotShowUnverifiedClaims() async throws {
-        let contextProbe = ContextProbe()
+        let openProbe = GeneratorProbe()
         let rejected = try await RAGEngine.answer(
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ in nil },
-            generateOpen: { _, context in
-                await contextProbe.record(context)
-                return nil
+            generateOpen: { _, _ in
+                await openProbe.record()
+                return "Doğrulanmamış serbest yanıt"
             }
         )
         XCTAssertEqual(rejected.kind, .sourceExcerpt)
-        XCTAssertEqual(rejected.message, "Kütüphane sonuçları gösteriliyor.")
+        XCTAssertEqual(rejected.message, "Doğrulanmış özet üretilemedi. Kütüphane sonuçları gösteriliyor.")
         XCTAssertTrue(rejected.claims.isEmpty)
         XCTAssertFalse(rejected.sources.isEmpty)
         XCTAssertNil(rejected.generatedText)
-        let contexts = await contextProbe.values()
-        XCTAssertEqual(contexts.first?.first, "Pusula")
-        XCTAssertFalse(contexts.first?.isEmpty ?? true)
+        let rejectedOpenCalls = await openProbe.count()
+        XCTAssertEqual(rejectedOpenCalls, 0)
 
         let empty = try await RAGEngine.answer(
             "Pusula nedir?", useAI: true, categoryID: nil, store: .shared,
             generate: { _, _ in [] },
-            generateOpen: { _, _ in "Pusula manyetik alanı kullanır." }
+            generateOpen: { _, _ in
+                await openProbe.record()
+                return "Pusula manyetik alanı kullanır."
+            }
         )
-        XCTAssertEqual(empty.kind, .generalAI)
-        XCTAssertEqual(empty.generatedText, "Pusula manyetik alanı kullanır.")
+        XCTAssertEqual(empty.kind, .sourceExcerpt)
+        XCTAssertNil(empty.generatedText)
         XCTAssertTrue(empty.claims.isEmpty)
         XCTAssertFalse(empty.sources.isEmpty)
+        let totalOpenCalls = await openProbe.count()
+        XCTAssertEqual(totalOpenCalls, 0)
     }
 
     func testApprovedCardFlowAndMissingCardFallback() async throws {

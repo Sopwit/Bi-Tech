@@ -90,6 +90,26 @@ final class SafetyRouterTests: XCTestCase {
         XCTAssertEqual(SafetyRouter.route("İVME NEDİR?"), .lowRisk)
     }
 
+    func testMixedIntentQueriesStillRouteToEmergency() {
+        XCTAssertEqual(SafetyRouter.route("Deprem nasıl oluşur?"), .lowRisk)
+        XCTAssertEqual(
+            SafetyRouter.route("Deprem nasıl oluşur ama şu an enkaz altındayım"),
+            .emergency(.earthquake)
+        )
+        XCTAssertEqual(
+            SafetyRouter.route("Donma noktası nedir ve kanama var"),
+            .emergency(.seriousInjury)
+        )
+        XCTAssertEqual(
+            SafetyRouter.route("Alev nedir? Yangın çıktı!"),
+            .emergency(.fire)
+        )
+        XCTAssertEqual(
+            SafetyRouter.route("Duman nedir ama nefes alamıyorum"),
+            .emergency(.chokingCPR)
+        )
+    }
+
     func testCardMatchingUsesDraftTopicsForEveryCriticalTopic() {
         let topics: [(SafetyRouter.Topic, String)] = [
             (.seriousInjury, "Ciddi yaralanma ve kanama"),
