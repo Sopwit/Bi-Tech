@@ -56,7 +56,7 @@
     "expires_at": null,
     "review_status": "draft",
     "approved_text": null,
-    "draft_text": "1. Olay yerinin güvenli olduğundan emin olun; gaz veya buhar şüphesinde alanı hemen havalandırıp açık havaya çıkın.\n2. 112'yi arayın; mümkünse zehirlenmeye yol açan maddenin ambalajını veya adını sağlık ekiplerine bildirin.\n3. Özellikle yakıcı madde (çamaşır suyu, asit, deterjan) yutulmuşsa veya kişi bilinçsizse kesinlikle kusturmayın.\n4. Ağızdan süt, yoğurt veya su dahil herhangi bir şey vermeden önce sağlık personelinin yönlendirmesini bekleyin.\n5. Bilinci kapalı ancak solunumu olan kişiyi yan yatış (derlenme) pozisyonuna alın."
+    "draft_text": "1. Olay yerinin güvenli olduğundan emin olun; gaz veya buhar şüphesinde alanı hemen havalandırıp açık havaya çıkın.\n2. Hayati belirti veya acil tehlike varsa 112'yi, bilgi ve yönlendirme için 114 Ulusal Zehir Danışma Merkezi'ni (UZEM) arayın; mümkünse maddenin ambalajını veya adını bildirin.\n3. Özellikle yakıcı madde (çamaşır suyu, asit, deterjan) yutulmuşsa veya kişi bilinçsizse kesinlikle kusturmayın.\n4. Ağızdan süt, yoğurt veya su dahil herhangi bir şey vermeden önce sağlık personelinin yönlendirmesini bekleyin.\n5. Bilinci kapalı ancak solunumu olan kişiyi yan yatış (derlenme) pozisyonuna alın."
   },
   {
     "id": "draft-structural-fire",

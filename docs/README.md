@@ -11,6 +11,7 @@ Bu klasör Bi-Tech iOS prototipinin ve yardımcı CLI aracının mimari, güvenl
 | [testing-and-ci.md](testing-and-ci.md) | Python, CMake/CTest, XCTest paketleri ve GitHub Actions CI |
 | [iphone-13-setup.md](iphone-13-setup.md) | Fiziksel iPhone 13 imzalama ve GGUF aktarım rehberi |
 | [ios-release.md](ios-release.md) | `v0.1.0-ios-prototype` sürüm kaydı ve doğrulanmış kanıtlar |
+| [tr-emergency-cards-review.md](tr-emergency-cards-review.md) | Türkiye (`TR`) bölgesi 12 acil durum kartı taslağının detaylı incelemesi |
 | [mobile-prototype-delivery-plan.md](mobile-prototype-delivery-plan.md) | Teslim planı ve kabul kontrol listesi |
 | [adr/001-cli-first.md](adr/001-cli-first.md) | Mimari karar kaydı: CLI öncelikli çekirdek |
 
