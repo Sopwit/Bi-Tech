@@ -1029,6 +1029,17 @@ final class AssistantSession: ObservableObject {
         messages.removeAll()
     }
 
+    func regenerateLast(useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = false) {
+        guard !isGenerating else { return }
+        if messages.last?.role == .assistant {
+            messages.removeLast()
+        }
+        guard let lastUser = messages.last(where: { $0.role == .user }) else { return }
+        let term = lastUser.text
+        messages.removeLast()
+        send(term, useAI: useAI, categoryID: categoryID, strictGroundedOnly: strictGroundedOnly)
+    }
+
     func send(_ raw: String, useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = false) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isGenerating, !term.isEmpty else { return }
@@ -1093,6 +1104,7 @@ struct AssistantView: View {
     @State private var suggestions: [String] = []
     @State private var modelBusy = false
     @State private var modelInstalled = false
+    @State private var copiedMessageID: UUID?
     @FocusState private var composerFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1247,8 +1259,17 @@ struct AssistantView: View {
                     .padding(.vertical, 9)
                     .background(FieldStyle.forest, in: .rect(cornerRadius: 17))
                     .textSelection(.enabled)
+                    .contextMenu {
+                        Button {
+                            UIPasteboard.general.string = message.text
+                        } label: {
+                            Label("Kopyala", systemImage: "doc.on.doc")
+                        }
+                    }
             }
         } else {
+            let shareText = copyableText(for: message)
+            let isLastAssistant = session.messages.last?.id == message.id
             HStack {
                 VStack(alignment: .leading, spacing: 8) {
                     if let answer = message.answer {
@@ -1258,11 +1279,109 @@ struct AssistantView: View {
                             .font(.body)
                             .textSelection(.enabled)
                     }
+                    HStack(spacing: 14) {
+                        Button {
+                            copyMessage(message.id, text: shareText)
+                        } label: {
+                            Label(
+                                copiedMessageID == message.id ? "Kopyalandı" : "Kopyala",
+                                systemImage: copiedMessageID == message.id ? "checkmark" : "doc.on.doc"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(copiedMessageID == message.id ? Color.green : Color.secondary)
+                        }
+                        .buttonStyle(.plain)
+
+                        ShareLink(item: shareText) {
+                            Label("Paylaş", systemImage: "square.and.arrow.up")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+
+                        if isLastAssistant && !session.isGenerating && !modelBusy {
+                            Button {
+                                session.regenerateLast(
+                                    useAI: useAI,
+                                    categoryID: categoryID,
+                                    strictGroundedOnly: strictGroundedOnly
+                                )
+                            } label: {
+                                Label("Yeniden oluştur", systemImage: "arrow.clockwise")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .fieldPanel()
+                .contextMenu {
+                    Button {
+                        copyMessage(message.id, text: shareText)
+                    } label: {
+                        Label("Kopyala", systemImage: "doc.on.doc")
+                    }
+                    ShareLink(item: shareText) {
+                        Label("Paylaş", systemImage: "square.and.arrow.up")
+                    }
+                    if isLastAssistant && !session.isGenerating && !modelBusy {
+                        Button {
+                            session.regenerateLast(
+                                useAI: useAI,
+                                categoryID: categoryID,
+                                strictGroundedOnly: strictGroundedOnly
+                            )
+                        } label: {
+                            Label("Yeniden oluştur", systemImage: "arrow.clockwise")
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    private func copyMessage(_ id: UUID, text: String) {
+        UIPasteboard.general.string = text
+        copiedMessageID = id
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            if copiedMessageID == id {
+                copiedMessageID = nil
+            }
+        }
+    }
+
+    private func copyableText(for message: ChatMessage) -> String {
+        guard let answer = message.answer else { return message.text }
+        switch answer.kind {
+        case .generalAI:
+            return answer.generatedText ?? answer.message
+        case .groundedSummary:
+            let claimsText = answer.claims.map(\.text).joined(separator: "\n\n")
+            return claimsText.isEmpty ? answer.message : claimsText
+        case .emergencyCard:
+            if let card = answer.emergencyCard {
+                return "\(card.topic)\n\n\(card.text)\n\nKaynak: \(card.source)"
+            }
+            return answer.message
+        case .sourceExcerpt:
+            if let first = answer.sources.first {
+                if !answer.guideSections.isEmpty {
+                    let sectionsText = answer.guideSections
+                        .map { "\($0.title)\n\($0.text)" }
+                        .joined(separator: "\n\n")
+                    return "\(first.title)\n\n\(sectionsText)"
+                }
+                return "\(first.title)\n\n\(first.text)"
+            }
+            return answer.message
+        case .insufficientEvidence, .restricted, .unavailable:
+            return answer.message
         }
     }
 
