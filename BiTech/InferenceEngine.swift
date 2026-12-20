@@ -37,24 +37,30 @@ enum InferenceEngine {
         modelURL: URL,
         query: String,
         context: [Article] = [],
+        history: String? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) throws -> String? {
         try withLoadedModel(modelURL: modelURL) { model, settings in
             let question = String(query.prefix(512))
+            let historyBlock = history.flatMap { trimmed -> String? in
+                let clean = trimmed.trimmingCharacters(in: .whitespacesAndNewlines)
+                return clean.isEmpty ? nil : "Önceki sohbet bağlamı:\n\(String(clean.prefix(450)))\n\n"
+            } ?? ""
             let referenceBlock = context.prefix(3).map { item in
                 "Başlık: \(item.title)\n\(String(item.text.prefix(1000)))"
             }.joined(separator: "\n\n")
             let userPrompt = referenceBlock.isEmpty
-                ? question
-                : "Soru: \(question)\n\nİlgili yerel kütüphane kaynakları:\n\(referenceBlock)"
+                ? "\(historyBlock)Soru: \(question)"
+                : "\(historyBlock)Soru: \(question)\n\nİlgili yerel kütüphane kaynakları:\n\(referenceBlock)"
             let output = try complete(
                 model: model, settings: settings,
                 instruction: """
-                    Sen yardımcı bir Türkçe bilgi asistanısın.
-                    Kullanıcının sorusunu tekrarlama; doğrudan anlaşılır, doğal ve yeterince detaylı yanıt ver.
-                    "Nasıl kullanılır" veya "nasıl yapılır" sorularında kısa madde madde adımlarla anlat.
-                    İlgili yerel kütüphane kaynakları verildiyse öncelikle onlardaki bilgilere dayan; uydurma sayı, tarih veya kesin olmayan bilgi ekleme.
-                    Emin olmadığın bir nokta varsa bunu açıkça söyle.
+                    Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın.
+                    Önceki sohbet bağlamı varsa kullanıcının durumunu ve elindeki malzemeleri dikkate al; konuyu koparma.
+                    Kullanıcının sorusunu tekrarlama, doğrudan çözüm odaklı yanıt ver.
+                    "Nasıl yapılır" / "nasıl yakarım" / "ne yapmalıyım" gibi sorularda tanım yapmak yerine somut, sıralı ve uygulanabilir adımlarla tarif et.
+                    İlgili yerel kütüphane kaynakları verildiyse öncelikle onlardan yararlan; ancak uydurma sayı, tarih veya tıbbi/acil müdahale talimatı ekleme.
+                    Emin olmadığın bir nokta varsa bunu açıkça belirt.
                     """,
                 user: userPrompt,
                 outputLimit: 360,

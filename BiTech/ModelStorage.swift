@@ -94,6 +94,7 @@ actor ModelStorage {
     func generateOpenAnswer(
         query: String,
         context: [Article] = [],
+        history: String? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) throws -> String? {
         let url = try directory().appendingPathComponent("active.gguf")
@@ -102,6 +103,7 @@ actor ModelStorage {
             modelURL: url,
             query: query,
             context: context,
+            history: history,
             onPartial: onPartial
         )
     }

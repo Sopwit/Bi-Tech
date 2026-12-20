@@ -49,15 +49,17 @@ enum RAGEngine {
         useAI: Bool,
         categoryID: String?,
         history: String? = nil,
+        strictGroundedOnly: Bool = true,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> Answer {
         try await answer(
             query, useAI: useAI, categoryID: categoryID, store: .shared,
+            strictGroundedOnly: strictGroundedOnly,
             generate: { query, evidence in
                 try await ModelStorage.shared.generateAnswer(query: query, evidence: evidence, history: history)
             },
             generateOpen: { query, context in
-                try await ModelStorage.shared.generateOpenAnswer(query: query, context: context, onPartial: onPartial)
+                try await ModelStorage.shared.generateOpenAnswer(query: query, context: context, history: history, onPartial: onPartial)
             }
         )
     }
@@ -67,6 +69,7 @@ enum RAGEngine {
         useAI: Bool,
         categoryID: String?,
         store: KnowledgeStore,
+        strictGroundedOnly: Bool = true,
         generate: @escaping @Sendable (String, [GroundedClaim]) async throws -> [GroundedClaim]?,
         generateOpen: @escaping @Sendable (String, [Article]) async throws -> String? = { query, context in
             try await ModelStorage.shared.generateOpenAnswer(query: query, context: context)
@@ -106,6 +109,30 @@ enum RAGEngine {
             let eligible = Array(matches.filter {
                 $0.license == "CC BY-SA 4.0" || $0.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)"
             }.prefix(3))
+            if !strictGroundedOnly {
+                do {
+                    if let text = try await generateOpen(query, eligible) {
+                        try Task.checkCancellation()
+                        return Answer(
+                            kind: .generalAI,
+                            message: "Yerel model · Kütüphane destekli yanıt",
+                            sources: eligible.isEmpty ? matches : eligible,
+                            generatedText: text
+                        )
+                    }
+                } catch ModelStorage.SelectionError.missingModel {
+                    return excerpts("Yerel model dosyası bulunamadı. Kütüphane sonuçları gösteriliyor.")
+                } catch let failure as InferenceEngine.Failure {
+                    try Task.checkCancellation()
+                    let reason = failure.errorDescription ?? "Yerel model çalıştırılamadı."
+                    return excerpts("\(reason) Kütüphane sonuçları gösteriliyor.")
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    try Task.checkCancellation()
+                    return excerpts("Yerel model dosyasına erişilemedi. Kütüphane sonuçları gösteriliyor.")
+                }
+            }
             if let evidence = try await store.verifiedClaims(for: eligible, query: query) {
                 try Task.checkCancellation()
                 let generated: [GroundedClaim]?

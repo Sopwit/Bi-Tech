@@ -6,6 +6,7 @@ import UIKit
 struct BiTechApp: App {
     @StateObject private var assistantSession = AssistantSession()
     @AppStorage("localAIEnabled") private var localAIEnabled = true
+    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
 
     var body: some Scene {
         WindowGroup {
@@ -16,7 +17,11 @@ struct BiTechApp: App {
                 .tabItem { Label("Ana Sayfa", systemImage: "house") }
 
                 NavigationStack {
-                    AssistantView(useAI: localAIEnabled, session: assistantSession)
+                    AssistantView(
+                        useAI: localAIEnabled,
+                        strictGroundedOnly: strictGroundedOnly,
+                        session: assistantSession
+                    )
                 }
                     .tabItem { Label("Asistan", systemImage: "bubble.left") }
 
@@ -1109,15 +1114,22 @@ final class AssistantSession: ObservableObject {
         messages.removeAll()
     }
 
-    func send(_ raw: String, useAI: Bool, categoryID: String?) {
+    func send(_ raw: String, useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = false) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isGenerating, !term.isEmpty else { return }
-        let recentUserTurns = messages
-            .filter { $0.role == .user }
-            .suffix(2)
-            .map { "- \($0.text)" }
+        let recentTurns = messages
+            .suffix(4)
+            .map { msg -> String in
+                if msg.role == .user {
+                    return "Kullanıcı: \(String(msg.text.prefix(120)))"
+                }
+                let snippet = msg.answer?.generatedText
+                    ?? msg.answer?.claims.first?.text
+                    ?? msg.text
+                return "Asistan: \(String(snippet.prefix(120)))"
+            }
             .joined(separator: "\n")
-        let history = recentUserTurns.isEmpty ? nil : recentUserTurns
+        let history = recentTurns.isEmpty ? nil : recentTurns
         streamingText = ""
         isGenerating = true
         messages.append(ChatMessage(role: .user, text: term))
@@ -1135,6 +1147,7 @@ final class AssistantSession: ObservableObject {
                     useAI: useAI,
                     categoryID: categoryID,
                     history: history,
+                    strictGroundedOnly: strictGroundedOnly,
                     onPartial: { [weak self] partial in
                         Task { @MainActor [weak self] in
                             if let self, self.isGenerating {
@@ -1154,6 +1167,7 @@ final class AssistantSession: ObservableObject {
 
 struct AssistantView: View {
     let useAI: Bool
+    var strictGroundedOnly: Bool = false
     @ObservedObject var session: AssistantSession
 
     @State private var query = ""
@@ -1582,12 +1596,13 @@ struct AssistantView: View {
         guard !modelBusy, !session.isGenerating, !term.isEmpty else { return }
         query = ""
         composerFocused = false
-        session.send(term, useAI: useAI, categoryID: categoryID)
+        session.send(term, useAI: useAI, categoryID: categoryID, strictGroundedOnly: strictGroundedOnly)
     }
 }
 
 struct SettingsView: View {
     @Binding var useAI: Bool
+    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
     @State private var installedBytes: Int64?
     @State private var articleCount: Int?
     @State private var categoryCount: Int?
@@ -1668,25 +1683,51 @@ struct SettingsView: View {
                 subtitle: "Kaynaklı yanıtların cihazda üretilmesini açıp kapatın."
             )
 
-            HStack(spacing: 12) {
-                iconBadge("sparkles", color: Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Yerel AI")
-                        .font(.body.weight(.medium))
-                    Text(useAI
-                         ? "Açık · Yanıtlar cihazda ve kaynaklara dayalı üretilir."
-                         : "Kapalı · Asistan yalnızca yerel kaynakları listeler.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    iconBadge("sparkles", color: Color.accentColor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Yerel AI")
+                            .font(.body.weight(.medium))
+                        Text(useAI
+                             ? "Açık · Yanıtlar cihazda ve kaynaklara dayalı üretilir."
+                             : "Kapalı · Asistan yalnızca yerel kaynakları listeler.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Toggle("", isOn: $useAI)
+                        .labelsHidden()
+                        .tint(.accentColor)
+                        .accessibilityLabel("Yerel AI")
                 }
-                Spacer(minLength: 8)
-                Toggle("", isOn: $useAI)
-                    .labelsHidden()
-                    .tint(.accentColor)
-                    .accessibilityLabel("Yerel AI")
+                .padding(14)
+
+                if useAI {
+                    Divider()
+                        .padding(.leading, 58)
+                    HStack(spacing: 12) {
+                        iconBadge("checkmark.shield", color: Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Katı kaynak modu")
+                                .font(.body.weight(.medium))
+                            Text(strictGroundedOnly
+                                 ? "Açık · Yalnızca ikinci doğrulamadan geçen kısa özetler gösterilir."
+                                 : "Kapalı · Model sohbet bağlamıyla adım adım yardımcı olur.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 8)
+                        Toggle("", isOn: $strictGroundedOnly)
+                            .labelsHidden()
+                            .tint(.accentColor)
+                            .accessibilityLabel("Katı kaynak modu")
+                    }
+                    .padding(14)
+                }
             }
-            .padding(14)
             .background(cardBackground)
         }
     }
