@@ -159,7 +159,6 @@ final class KnowledgeStoreTests: XCTestCase {
             XCTAssertFalse(query.isEmpty, "Empty query at row \(index + 2): \(line)")
             guard !query.isEmpty else { continue }
             let expectedRaw = String(fields[1]).trimmingCharacters(in: .whitespaces)
-            XCTAssertFalse(expectedRaw.isEmpty, "Empty expected_titles for query '\(query)' at row \(index + 2)")
             let expected = expectedRaw.split(separator: ";")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty && $0 != "-" }

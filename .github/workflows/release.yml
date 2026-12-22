@@ -207,6 +207,7 @@ jobs:
       - name: Combine checksums and publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           TAG: ${{ needs.verify-ci-gate.outputs.tag }}
           SHA: ${{ needs.verify-ci-gate.outputs.sha }}
         run: |
@@ -215,9 +216,10 @@ jobs:
           cd out
           sha256sum knowledge.db LibraryImages-manifest.json bi-tech-linux-x86_64.tar.gz BiTech-android-debug.apk BiTech-iOS-Simulator.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" \
+            --repo "$REPO" \
             --target "$SHA" \
             --title "Bi-Tech $TAG" \
             --generate-notes \
             --notes "Çevrim dışı bilgi paketi (\`knowledge.db\`), görsel atıf manifesti, Linux C++20 CLI (\`bi-tech\`), Android Debug APK ve imzasız iOS Simulator paketi. Commit: \`$SHA\`. Qwen3 1.7B / 0.6B GGUF modelleri uygulamaya gömülmez; Ayarlar → Yerel model içinden indirilebilir veya \`docs/model-management.md\` bağlantılarıyla aktarılabilir."
-          gh release upload "$TAG" * --clobber
+          gh release upload "$TAG" --repo "$REPO" * --clobber

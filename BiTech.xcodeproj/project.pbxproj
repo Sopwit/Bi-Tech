@@ -8,8 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		B10000000000000000000018 /* BiTechApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* BiTechApp.swift */; };
-		B10000000000000000000095 /* StoryReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000094 /* StoryReaderView.swift */; };
-		B10000000000000000000097 /* FieldStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000096 /* FieldStyle.swift */; };
 		B10000000000000000000019 /* KnowledgeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* KnowledgeStore.swift */; };
 		B10000000000000000000020 /* knowledge.db in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* knowledge.db */; };
 		B10000000000000000000023 /* ModelStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* ModelStorage.swift */; };
@@ -20,13 +18,15 @@
 		B10000000000000000000034 /* SafetyRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000033 /* SafetyRouter.swift */; };
 		B10000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* Assets.xcassets */; };
 		B10000000000000000000038 /* LibraryImages in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000037 /* LibraryImages */; };
-		B10000000000000000000091 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000090 /* PrivacyInfo.xcprivacy */; };
 		B10000000000000000000048 /* SafetyRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000043 /* SafetyRouterTests.swift */; };
 		B10000000000000000000049 /* RAGEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* RAGEngineTests.swift */; };
-		B10000000000000000000093 /* ModelAndEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000092 /* ModelAndEngineTests.swift */; };
 		B10000000000000000000050 /* KnowledgeStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000045 /* KnowledgeStoreTests.swift */; };
 		B10000000000000000000051 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000046 /* TestSupport.swift */; };
 		B10000000000000000000052 /* retrieval-cases.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000047 /* retrieval-cases.tsv */; };
+		B10000000000000000000091 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000090 /* PrivacyInfo.xcprivacy */; };
+		B10000000000000000000093 /* ModelAndEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000092 /* ModelAndEngineTests.swift */; };
+		B10000000000000000000095 /* StoryReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000094 /* StoryReaderView.swift */; };
+		B10000000000000000000097 /* FieldStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000096 /* FieldStyle.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,8 +56,6 @@
 /* Begin PBXFileReference section */
 		B10000000000000000000009 /* BiTech.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = BiTech.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000013 /* BiTechApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiTechApp.swift; sourceTree = "<group>"; };
-		B10000000000000000000094 /* StoryReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryReaderView.swift; sourceTree = "<group>"; };
-		B10000000000000000000096 /* FieldStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldStyle.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* KnowledgeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* knowledge.db */ = {isa = PBXFileReference; lastKnownFileType = file; path = knowledge.db; sourceTree = "<group>"; };
 		B10000000000000000000021 /* ModelStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelStorage.swift; sourceTree = "<group>"; };
@@ -68,14 +66,16 @@
 		B10000000000000000000033 /* SafetyRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyRouter.swift; sourceTree = "<group>"; };
 		B10000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10000000000000000000037 /* LibraryImages */ = {isa = PBXFileReference; lastKnownFileType = folder; path = LibraryImages; sourceTree = "<group>"; };
-		B10000000000000000000090 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B10000000000000000000041 /* BiTechTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiTechTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000043 /* SafetyRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyRouterTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000044 /* RAGEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEngineTests.swift; sourceTree = "<group>"; };
-		B10000000000000000000092 /* ModelAndEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelAndEngineTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000045 /* KnowledgeStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeStoreTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000046 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		B10000000000000000000047 /* retrieval-cases.tsv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "retrieval-cases.tsv"; path = "../tools/retrieval-cases.tsv"; sourceTree = "<group>"; };
+		B10000000000000000000090 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B10000000000000000000092 /* ModelAndEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelAndEngineTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000094 /* StoryReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryReaderView.swift; sourceTree = "<group>"; };
+		B10000000000000000000096 /* FieldStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldStyle.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -364,7 +364,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Bi-Tech";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -378,6 +378,7 @@
 				PRODUCT_NAME = BiTech;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -390,7 +391,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Bi-Tech";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -404,6 +405,7 @@
 				PRODUCT_NAME = BiTech;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -415,7 +417,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.0.1;
@@ -437,7 +439,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.0.1;
