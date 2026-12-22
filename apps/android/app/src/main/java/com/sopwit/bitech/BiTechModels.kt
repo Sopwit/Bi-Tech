@@ -8,6 +8,12 @@ data class PassageEvidence(
     val ordinal: Int,
 )
 
+data class ArticleSection(
+    val id: Long,
+    val title: String,
+    val text: String,
+)
+
 data class Article(
     val articleID: Long,
     val passage: PassageEvidence? = null,
@@ -73,6 +79,7 @@ data class Answer(
     val message: String,
     val sources: List<Article>,
     val claims: List<GroundedClaim> = emptyList(),
+    val guideSections: List<ArticleSection> = emptyList(),
     val emergencyCard: EmergencyCard? = null,
     val generatedText: String? = null,
 )

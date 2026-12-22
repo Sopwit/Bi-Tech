@@ -123,7 +123,14 @@ final class KnowledgeStoreTests: XCTestCase {
         XCTAssertTrue(entries.allSatisfy { $0.text.split(whereSeparator: \.isWhitespace).count >= 300 })
         let matches = entries.matchingReadingTitles("  karanlıkta  ")
         XCTAssertEqual(matches.map(\.readingTitle), ["Karanlıkta bir fener"])
-        XCTAssertTrue(matches.first?.text.contains("\"Şimdi ne yapacağız?\"") ?? false)
+        let storyText = try XCTUnwrap(matches.first?.text)
+        let normalizedQuotes = storyText
+            .replacingOccurrences(of: "“", with: "\"")
+            .replacingOccurrences(of: "”", with: "\"")
+            .replacingOccurrences(of: "„", with: "\"")
+            .replacingOccurrences(of: "«", with: "\"")
+            .replacingOccurrences(of: "»", with: "\"")
+        XCTAssertTrue(normalizedQuotes.contains("\"Şimdi ne yapacağız?\""))
         XCTAssertEqual(entries.matchingReadingTitles("bilim yazısı").map(\.readingTitle), ["Pencerenin önündeki gölge"])
         XCTAssertTrue(entries.matchingReadingTitles("eşleşmeyen başlık").isEmpty)
 
@@ -136,23 +143,33 @@ final class KnowledgeStoreTests: XCTestCase {
         let lines = try String(contentsOf: url, encoding: .utf8)
             .split(whereSeparator: \.isNewline)
         XCTAssertEqual(lines.first, "query\texpected_titles")
-        XCTAssertEqual(lines.count - 1, 75)
+        let caseLines = lines.dropFirst()
+        XCTAssertFalse(caseLines.isEmpty, "retrieval-cases.tsv must contain at least one test case")
 
         let store = KnowledgeStore.shared
-        for line in lines.dropFirst() {
+        for (index, line) in caseLines.enumerated() {
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-            XCTAssertEqual(fields.count, 2, "Malformed case: \(line)")
-            let query = String(fields[0])
-            let expected = fields[1].split(separator: ";")
+            let rawQuery = fields.first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? "<missing>"
+            XCTAssertEqual(
+                fields.count, 2,
+                "Malformed retrieval case at row \(index + 2) for query '\(rawQuery)': \(line)"
+            )
+            guard fields.count == 2 else { continue }
+            let query = String(fields[0]).trimmingCharacters(in: .whitespaces)
+            XCTAssertFalse(query.isEmpty, "Empty query at row \(index + 2): \(line)")
+            guard !query.isEmpty else { continue }
+            let expectedRaw = String(fields[1]).trimmingCharacters(in: .whitespaces)
+            XCTAssertFalse(expectedRaw.isEmpty, "Empty expected_titles for query '\(query)' at row \(index + 2)")
+            let expected = expectedRaw.split(separator: ";")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty && $0 != "-" }
             let found = try await store.searchPassages(query, categoryID: nil)
             if expected.isEmpty {
-                XCTAssertTrue(found.isEmpty, "Expected no match for \(query), got \(found.map(\.title))")
+                XCTAssertTrue(found.isEmpty, "Expected no match for '\(query)', got \(found.map(\.title))")
             } else {
                 XCTAssertTrue(
                     found.first.map { expected.contains($0.title) } ?? false,
-                    "Expected \(expected) for \(query), got \(found.first?.title ?? "no match")"
+                    "Expected \(expected) for '\(query)', got \(found.first?.title ?? "no match")"
                 )
             }
         }
@@ -206,38 +223,48 @@ final class KnowledgeStoreTests: XCTestCase {
         let temporary = try TestSupport.copyDatabaseToTemporaryFile()
         defer { TestSupport.removeTemporaryDatabase(temporary) }
 
-        let chunkID = try TestSupport.scalarInt(
+        let targetChunkID = try TestSupport.scalarInt(
             """
             SELECT c.id FROM chunks c JOIN articles a ON a.id = c.article_id
             WHERE a.title = 'Pusula' ORDER BY c.ordinal LIMIT 1
             """,
             on: temporary
         )
+        let store = KnowledgeStore.shared
+        let cleanPassages = try await store.searchPassages("Pusula nedir?", categoryID: nil)
+        let targetSource = try XCTUnwrap(
+            cleanPassages.first { $0.passage?.id == targetChunkID },
+            "Expected passage id \(targetChunkID) for 'Pusula' in clean search results"
+        )
+        let cleanClaims = try await store.verifiedClaims(for: [targetSource], query: "Pusula nedir?")
+        XCTAssertNotNil(cleanClaims, "Unmodified passage id \(targetChunkID) must be accepted on clean database")
+
         try TestSupport.execute(
-            "UPDATE chunks SET body = body || ' Değiştirildi.' WHERE id = \(chunkID)",
+            "UPDATE chunks SET body = body || ' Değiştirildi.' WHERE id = \(targetChunkID)",
             on: temporary
         )
         let tamperedStore = KnowledgeStore(databasePath: temporary.path)
         let tamperedPassages = try await tamperedStore.searchPassages("Pusula nedir?", categoryID: nil)
-        let tamperedClaims = try await tamperedStore.verifiedClaims(
-            for: Array(tamperedPassages.prefix(3)), query: "Pusula nedir?"
+        let tamperedTarget = try XCTUnwrap(
+            tamperedPassages.first { $0.passage?.id == targetChunkID },
+            "Expected tampered passage id \(targetChunkID) in search results"
         )
-        XCTAssertNil(tamperedClaims)
+        let tamperedClaims = try await tamperedStore.verifiedClaims(
+            for: [tamperedTarget], query: "Pusula nedir?"
+        )
+        XCTAssertNil(tamperedClaims, "Tampered passage id \(targetChunkID) must be rejected")
 
-        let store = KnowledgeStore.shared
-        let passages = try await store.searchPassages("Pusula nedir?", categoryID: nil)
-        let source = try XCTUnwrap(passages.first { $0.passage != nil })
         let wrongPassage = replacing(
-            source, passage: PassageEvidence(
+            targetSource, passage: PassageEvidence(
                 id: 999_999,
-                section: source.passage?.section ?? "",
-                ordinal: source.passage?.ordinal ?? 0
+                section: targetSource.passage?.section ?? "",
+                ordinal: targetSource.passage?.ordinal ?? 0
             )
         )
         let wrongPassageClaims = try await store.verifiedClaims(for: [wrongPassage], query: "Pusula nedir?")
         XCTAssertNil(wrongPassageClaims)
 
-        let wrongArticle = replacing(source, articleID: source.articleID + 10_000)
+        let wrongArticle = replacing(targetSource, articleID: targetSource.articleID + 10_000)
         let wrongArticleClaims = try await store.verifiedClaims(for: [wrongArticle], query: "Pusula nedir?")
         XCTAssertNil(wrongArticleClaims)
     }

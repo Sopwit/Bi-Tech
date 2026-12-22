@@ -166,7 +166,11 @@ actor ModelStorage {
         let directory = try directory()
         let partialURL = directory.appendingPathComponent("\(preset.rawValue).partial")
         let manager = FileManager.default
-        let existingBytes: Int64 = (try? partialURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        var existingBytes: Int64 = (try? partialURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        if existingBytes > preset.bytes {
+            try? manager.removeItem(at: partialURL)
+            existingBytes = 0
+        }
         let remainingBytes = max(0, preset.bytes - existingBytes)
 
         let capacity = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
@@ -177,9 +181,14 @@ actor ModelStorage {
 
         // Already fully downloaded to partial file? Verify and activate directly.
         if existingBytes == preset.bytes {
-            let installed = try install(partialURL, expectedHash: preset.sha256)
-            try? manager.removeItem(at: partialURL)
-            return installed
+            do {
+                let installed = try install(partialURL, expectedHash: preset.sha256)
+                try? manager.removeItem(at: partialURL)
+                return installed
+            } catch {
+                try? manager.removeItem(at: partialURL)
+                throw error
+            }
         }
 
         final class ResumableDownloadDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
@@ -224,6 +233,15 @@ actor ModelStorage {
                 }
                 let manager = FileManager.default
                 if http.statusCode == 206 {
+                    // Verify Content-Range starts at existingBytes before appending.
+                    let contentRange = http.value(forHTTPHeaderField: "Content-Range") ?? ""
+                    let expectedPrefix = "bytes \(existingBytes)-"
+                    guard existingBytes > 0, contentRange.hasPrefix(expectedPrefix) else {
+                        try? manager.removeItem(at: partialURL)
+                        finish(.failure(URLError(.badServerResponse)))
+                        completionHandler(.cancel)
+                        return
+                    }
                     // Server honored Range header — append to existing .partial file.
                     do {
                         let fh = try FileHandle(forWritingTo: partialURL)
@@ -301,10 +319,15 @@ actor ModelStorage {
             task.cancel()
         }
 
-        // Keep .partial if verification fails? No — remove only after hash matches & activates.
-        let installed = try install(partialURL, expectedHash: preset.sha256)
-        try? manager.removeItem(at: partialURL)
-        return installed
+        // Verify size, GGUF header, and SHA-256 before activating; clean up bad partial so retries aren't locked.
+        do {
+            let installed = try install(partialURL, expectedHash: preset.sha256)
+            try? manager.removeItem(at: partialURL)
+            return installed
+        } catch let error as ImportError {
+            try? manager.removeItem(at: partialURL)
+            throw error
+        }
     }
 
     func remove() throws {

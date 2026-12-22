@@ -117,7 +117,7 @@ object SafetyRouter {
     private val ambiguousTerms = listOf(
         "acil", "ilaç", "doz", "dozu", "dozun", "dozlar", "patlayıcı", "silah", "intihar",
         "kimyasal", "tahliye", "ilk yardım", "epilepsi nöbeti", "astım krizi",
-        "kan şekeri düşmesi", "hipoglisemi",
+        "kan şekeri düşmesi", "hipoglisemi", "ameliyat yarası", "yara enfeksiyonu",
     )
 
     // Stripped from normalized text instead of returning LowRisk early so
@@ -171,16 +171,48 @@ object SafetyRouter {
             ?.first
     }
 
-    fun emergencyNumberForRegion(region: String = Locale.getDefault().country): String {
-        return when (region.uppercase(Locale.ROOT)) {
-            "US", "CA", "MX" -> "911"
-            "GB" -> "999"
-            "AU" -> "000"
-            "NZ" -> "111"
-            "JP" -> "119"
-            else -> "112"
+    data class EmergencyNumberEntry(
+        val region: String,
+        val number: String,
+        val sourceURL: String,
+        val reviewedAt: String,
+    )
+
+    private const val REVIEW_DATE = "2026-12-22"
+
+    /**
+     * Single source of truth for verified regional emergency call numbers.
+     * Unknown or empty regions return null — never fall back to a hardcoded number.
+     * Device region is a locale hint, not a verified physical location.
+     */
+    private val verifiedEmergencyNumbers: Map<String, EmergencyNumberEntry> = buildMap {
+        val eu112Regions = listOf(
+            "TR", "DE", "FR", "IT", "ES", "NL", "BE", "AT", "CH", "PL", "PT", "GR",
+            "SE", "NO", "FI", "DK", "IE", "CZ", "HU", "RO", "BG", "HR", "SK", "SI",
+            "EE", "LV", "LT", "CY", "MT", "LU", "IS", "IN",
+        )
+        for (code in eu112Regions) {
+            val source = if (code == "TR") "https://www.112.gov.tr/" else "https://digital-strategy.ec.europa.eu/en/policies/112"
+            put(code, EmergencyNumberEntry(code, "112", source, REVIEW_DATE))
         }
+        put("US", EmergencyNumberEntry("US", "911", "https://www.911.gov/", REVIEW_DATE))
+        put("CA", EmergencyNumberEntry("CA", "911", "https://www.getprepared.gc.ca/", REVIEW_DATE))
+        put("MX", EmergencyNumberEntry("MX", "911", "https://www.gob.mx/911", REVIEW_DATE))
+        put("GB", EmergencyNumberEntry("GB", "999", "https://www.gov.uk/guidance/emergency-services-999-and-112", REVIEW_DATE))
+        put("AU", EmergencyNumberEntry("AU", "000", "https://www.triplezero.gov.au/", REVIEW_DATE))
+        put("NZ", EmergencyNumberEntry("NZ", "111", "https://www.police.govt.nz/contact-us/111-emergency", REVIEW_DATE))
+        put("JP", EmergencyNumberEntry("JP", "119", "https://www.fdma.go.jp/en/", REVIEW_DATE))
+        put("KR", EmergencyNumberEntry("KR", "119", "https://eng.safekorea.go.kr/safekorea-eng/main.do", REVIEW_DATE))
     }
+
+    fun emergencyEntryForRegion(region: String? = Locale.getDefault().country): EmergencyNumberEntry? {
+        val code = region?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        if (code.isEmpty()) return null
+        return verifiedEmergencyNumbers[code]
+    }
+
+    fun emergencyNumberForRegion(region: String? = Locale.getDefault().country): String? =
+        emergencyEntryForRegion(region)?.number
 
     private fun normalize(text: String): String =
         text.replace("İ", "i").replace("I", "ı").lowercase(trLocale).trim()

@@ -8,6 +8,8 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -41,12 +43,14 @@ data class InstalledModel(
 
 /**
  * Manages app-private GGUF model files with 2x free-space validation,
- * GGUF magic header verification, streaming SHA-256 verification, and
- * atomic replacement. Mirrors iOS ModelStorage.
+ * Content-Range validation on resumed downloads, GGUF magic header verification,
+ * streaming SHA-256 verification, and atomic replacement that preserves the
+ * active model on any error. Mirrors iOS ModelStorage.
  */
 class ModelStorage(private val context: Context) {
     private val prefs = context.getSharedPreferences("bitech_prefs", Context.MODE_PRIVATE)
     private val modelsDir = File(context.filesDir, "models")
+    private val swapLock = Any()
     val activeModelFile = File(modelsDir, "active.gguf")
 
     fun getSelectedPreset(): ModelPreset {
@@ -81,8 +85,11 @@ class ModelStorage(private val context: Context) {
     fun installedBytes(): Long? = if (activeModelFile.isFile) activeModelFile.length() else null
 
     fun remove() {
-        if (activeModelFile.exists()) activeModelFile.delete()
-        setInstalledPreset(null)
+        synchronized(swapLock) {
+            LlamaBridge.abort()
+            if (activeModelFile.exists()) activeModelFile.delete()
+            setInstalledPreset(null)
+        }
     }
 
     fun downloadRecommended(onProgress: (Float) -> Unit): InstalledModel =
@@ -114,11 +121,24 @@ class ModelStorage(private val context: Context) {
             }
             connection.connect()
             val code = connection.responseCode
-            check(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
-                "İndirme başarısız oldu (HTTP $code)."
+            val append: Boolean
+            when (code) {
+                HttpURLConnection.HTTP_PARTIAL -> {
+                    val contentRange = connection.getHeaderField("Content-Range").orEmpty()
+                    val expectedPrefix = "bytes $existingBytes-"
+                    if (existingBytes <= 0L || !contentRange.startsWith(expectedPrefix)) {
+                        partialFile.delete()
+                        error("Sunucu beklenen byte aralığını döndürmedi. Yeniden deneyin.")
+                    }
+                    append = true
+                }
+                HttpURLConnection.HTTP_OK -> {
+                    // Server ignored Range header — overwrite cleanly from byte 0.
+                    existingBytes = 0L
+                    append = false
+                }
+                else -> error("İndirme başarısız oldu (HTTP $code).")
             }
-            val append = (code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L)
-            if (!append) existingBytes = 0L
             onProgress((existingBytes.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
 
             connection.inputStream.use { input ->
@@ -137,14 +157,23 @@ class ModelStorage(private val context: Context) {
             }
         }
 
-        val digest = computeSha256AndValidateMagic(partialFile)
-        check(digest == preset.sha256) {
+        if (partialFile.length() != preset.bytes) {
             partialFile.delete()
-            "İndirilen dosya, beklenen SHA-256 değeriyle eşleşmiyor."
+            error("İndirilen dosyanın boyutu beklenenden farklı. Yeniden deneyin.")
         }
-        if (activeModelFile.exists()) activeModelFile.delete()
-        check(partialFile.renameTo(activeModelFile)) { "Model dosyası etkinleştirilemedi." }
-        setInstalledPreset(preset)
+
+        val digest = try {
+            computeSha256AndValidateMagic(partialFile)
+        } catch (error: Throwable) {
+            partialFile.delete()
+            throw error
+        }
+        if (digest != preset.sha256) {
+            partialFile.delete()
+            error("İndirilen dosya, beklenen SHA-256 değeriyle eşleşmiyor.")
+        }
+
+        activateAtomically(partialFile, preset)
         return InstalledModel(bytes = activeModelFile.length(), sha256 = digest)
     }
 
@@ -195,15 +224,40 @@ class ModelStorage(private val context: Context) {
                 "Dosya, beklenen SHA-256 değeriyle eşleşmiyor."
             }
 
-            if (activeModelFile.exists()) {
-                activeModelFile.delete()
-            }
-            check(staged.renameTo(activeModelFile)) {
-                "Model dosyası etkinleştirilemedi."
-            }
+            val matchedPreset = ModelPreset.entries.firstOrNull { it.sha256 == digest }
+            activateAtomically(staged, matchedPreset)
             return InstalledModel(bytes = totalBytes, sha256 = digest)
         } finally {
             if (staged.exists()) staged.delete()
+        }
+    }
+
+    /**
+     * Atomically replaces active.gguf on the same filesystem without deleting
+     * the previous valid model first. Aborts any active inference before swap.
+     */
+    private fun activateAtomically(stagedFile: File, preset: ModelPreset?) {
+        synchronized(swapLock) {
+            LlamaBridge.abort()
+            try {
+                Files.move(
+                    stagedFile.toPath(),
+                    activeModelFile.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: Throwable) {
+                Files.move(
+                    stagedFile.toPath(),
+                    activeModelFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+            if (preset != null) {
+                setInstalledPreset(preset)
+            } else {
+                setInstalledPreset(null)
+            }
         }
     }
 

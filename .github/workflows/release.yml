@@ -7,18 +7,90 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0-ios-prototype)"
+        description: "Release tag (e.g. v0.2.0-prototype)"
         required: true
         type: string
 
 permissions:
   contents: write
+  checks: read
+  actions: read
 
 jobs:
-  release-core-and-android:
+  verify-ci-gate:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Resolve tag commit SHA and verify required CI checks
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          required = {"cli-and-db", "ios-simulator", "android-build"}
+
+          def gh_json(endpoint):
+              out = subprocess.check_output(["gh", "api", endpoint], text=True)
+              return json.loads(out)
+
+          ref_data = gh_json(f"repos/{repo}/git/ref/tags/{tag}")
+          obj = ref_data["object"]
+          if obj["type"] == "tag":
+              tag_obj = gh_json(f"repos/{repo}/git/tags/{obj['sha']}")
+              sha = tag_obj["object"]["sha"]
+          else:
+              sha = obj["sha"]
+
+          print(f"Resolved tag {tag} -> commit {sha}")
+          runs = gh_json(f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", [])
+          by_name = {}
+          for run in runs:
+              name = run.get("name", "")
+              prev = by_name.get(name)
+              if prev is None or run.get("id", 0) > prev.get("id", 0):
+                  by_name[name] = run
+
+          missing_or_failed = []
+          for job in sorted(required):
+              match = by_name.get(job)
+              if not match:
+                  missing_or_failed.append(f"{job}: missing")
+              elif match.get("status") != "completed" or match.get("conclusion") != "success":
+                  missing_or_failed.append(
+                      f"{job}: status={match.get('status')} conclusion={match.get('conclusion')}"
+                  )
+              else:
+                  print(f"OK: {job} passed on {sha}")
+
+          if missing_or_failed:
+              print("Release CI gate failed for SHA " + sha, file=sys.stderr)
+              for item in missing_or_failed:
+                  print(" - " + item, file=sys.stderr)
+              sys.exit(1)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"tag={tag}\n")
+              f.write(f"sha={sha}\n")
+          PY
+
+  build-core-and-android:
+    needs: verify-ci-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify-ci-gate.outputs.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -43,13 +115,28 @@ jobs:
           cmake --preset release
           cmake --build --preset release
           ctest --preset release
-      - name: Build Android Debug APK
+      - name: Checkout pinned llama.cpp (b9180)
+        run: |
+          git clone --depth 1 --branch b9180 https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp
+      - name: Build Android Debug APK with native llama.cpp engine
         run: |
           mkdir -p apps/android/app/src/main/assets
           cp BiTech/knowledge.db apps/android/app/src/main/assets/knowledge.db
           cp -r BiTech/LibraryImages apps/android/app/src/main/assets/LibraryImages
           cd apps/android
-          gradle testDebugUnitTest assembleDebug --no-daemon
+          gradle testDebugUnitTest lintDebug assembleDebug -PLLAMA_CPP_DIR=/tmp/llama.cpp --no-daemon
+      - name: Verify libbitech_llama.so is bundled for target ABIs
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = "apps/android/app/build/outputs/apk/debug/app-debug.apk"
+          with zipfile.ZipFile(apk) as zf:
+              names = set(zf.namelist())
+          for abi in ("arm64-v8a", "x86_64"):
+              expected = f"lib/{abi}/libbitech_llama.so"
+              assert expected in names, f"Missing {expected} in APK"
+              print(f"OK: {expected} found in {apk}")
+          PY
       - name: Package core & Android assets
         run: |
           mkdir -p dist
@@ -60,22 +147,18 @@ jobs:
           cd dist
           sha256sum knowledge.db LibraryImages-manifest.json bi-tech-linux-x86_64.tar.gz BiTech-android-debug.apk > SHA256SUMS-core-android.txt
           cat SHA256SUMS-core-android.txt
-      - name: Create or update GitHub Release and upload assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-            --title "Bi-Tech $TAG" \
-            --generate-notes \
-            --notes "Çevrim dışı bilgi paketi (\`knowledge.db\`), görsel atıf manifesti, Linux C++20 CLI (\`bi-tech\`), Android Debug APK ve imzasız iOS Simulator paketi. Qwen3 1.7B / 0.6B GGUF modelleri uygulamaya gömülmez; Ayarlar → Yerel model içinden indirilebilir veya \`docs/model-management.md\` bağlantılarıyla aktarılabilir."
-          gh release upload "$TAG" dist/* --clobber
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-core-and-android
+          path: dist/*
 
-  release-ios:
-    needs: release-core-and-android
+  build-ios:
+    needs: verify-ci-gate
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify-ci-gate.outputs.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -102,14 +185,39 @@ jobs:
           -derivedDataPath build/DerivedData
           CODE_SIGNING_ALLOWED=NO
           build
-      - name: Package and upload iOS Simulator artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+      - name: Package iOS Simulator artifact
         run: |
           mkdir -p dist-ios
           ditto -c -k --keepParent build/DerivedData/Build/Products/Release-iphonesimulator/BiTech.app dist-ios/BiTech-iOS-Simulator.zip
           cd dist-ios
           shasum -a 256 BiTech-iOS-Simulator.zip > SHA256SUMS-ios.txt
           cat SHA256SUMS-ios.txt
-          gh release upload "$TAG" BiTech-iOS-Simulator.zip SHA256SUMS-ios.txt --clobber
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-ios
+          path: dist-ios/*
+
+  publish-release:
+    needs: [verify-ci-gate, build-core-and-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971358717742c3 # v4
+        with:
+          path: artifacts
+      - name: Combine checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify-ci-gate.outputs.tag }}
+          SHA: ${{ needs.verify-ci-gate.outputs.sha }}
+        run: |
+          mkdir -p out
+          find artifacts -type f -exec cp {} out/ \;
+          cd out
+          sha256sum knowledge.db LibraryImages-manifest.json bi-tech-linux-x86_64.tar.gz BiTech-android-debug.apk BiTech-iOS-Simulator.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --target "$SHA" \
+            --title "Bi-Tech $TAG" \
+            --generate-notes \
+            --notes "Çevrim dışı bilgi paketi (\`knowledge.db\`), görsel atıf manifesti, Linux C++20 CLI (\`bi-tech\`), Android Debug APK ve imzasız iOS Simulator paketi. Commit: \`$SHA\`. Qwen3 1.7B / 0.6B GGUF modelleri uygulamaya gömülmez; Ayarlar → Yerel model içinden indirilebilir veya \`docs/model-management.md\` bağlantılarıyla aktarılabilir."
+          gh release upload "$TAG" * --clobber

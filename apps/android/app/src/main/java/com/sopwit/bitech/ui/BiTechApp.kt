@@ -49,9 +49,19 @@ fun BiTechApp(
     modelStorage: ModelStorage,
     imageStore: LibraryImageStore,
 ) {
+    val prefs = LocalContext.current.getSharedPreferences("bitech_prefs", android.content.Context.MODE_PRIVATE)
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
-    var useAI by remember { mutableStateOf(true) }
-    var strictGroundedOnly by remember { mutableStateOf(false) }
+    var useAI by remember { mutableStateOf(prefs.getBoolean("local_ai_enabled", true)) }
+    var strictGroundedOnly by remember {
+        mutableStateOf(
+            if (prefs.getBoolean("strict_grounded_only_user_set", false)) {
+                prefs.getBoolean("strict_grounded_only", true)
+            } else {
+                prefs.edit().putBoolean("strict_grounded_only", true).apply()
+                true
+            },
+        )
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showStories by remember { mutableStateOf(false) }
@@ -157,9 +167,18 @@ fun BiTechApp(
                 showLicenses -> LicensesScreen(imageStore = imageStore)
                 showSettings -> SettingsScreen(
                     useAI = useAI,
-                    onUseAIChange = { useAI = it },
+                    onUseAIChange = {
+                        useAI = it
+                        prefs.edit().putBoolean("local_ai_enabled", it).apply()
+                    },
                     strictGroundedOnly = strictGroundedOnly,
-                    onStrictChange = { strictGroundedOnly = it },
+                    onStrictChange = {
+                        strictGroundedOnly = it
+                        prefs.edit()
+                            .putBoolean("strict_grounded_only", it)
+                            .putBoolean("strict_grounded_only_user_set", true)
+                            .apply()
+                    },
                     modelStorage = modelStorage,
                     selectedPreset = selectedPreset,
                     onSelectPreset = {
@@ -264,6 +283,7 @@ fun BiTechApp(
                     onSetGenerating = { isGenerating = it },
                     store = store,
                     modelStorage = modelStorage,
+                    onSelectArticle = { selectedArticle = it },
                 )
                 selectedTab == MainTab.EMERGENCY -> EmergencyScreen(store = store)
             }
@@ -409,17 +429,24 @@ private fun LibraryScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var articles by remember { mutableStateOf<List<Article>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var retryToken by remember { mutableStateOf(0) }
 
-    LaunchedEffect(query, initialCategoryID) {
+    LaunchedEffect(query, initialCategoryID, retryToken) {
+        loading = true
         withContext(Dispatchers.IO) {
             runCatching { store.search(query, initialCategoryID, passages = false) }
                 .onSuccess {
                     articles = it
                     failed = false
                 }
-                .onFailure { failed = true }
+                .onFailure {
+                    articles = emptyList()
+                    failed = true
+                }
         }
+        loading = false
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -430,29 +457,57 @@ private fun LibraryScreen(
             placeholder = { Text("Türkçe bilgi ara") },
             singleLine = true,
         )
-        if (failed) {
-            Text("Kütüphane açılamadı. Lütfen assets/knowledge.db dosyasının pakete eklendiğini doğrulayın.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(articles, key = { it.id }) { article ->
-                    Card(modifier = Modifier.fillMaxWidth().clickable { onSelectArticle(article) }) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (imageStore.entry(article.title) != null) {
-                                LibraryAsyncImage(
-                                    title = article.title,
-                                    imageStore = imageStore,
-                                    height = 44.dp,
-                                    cornerRadius = 8.dp,
-                                    modifier = Modifier.width(44.dp),
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(article.title, fontWeight = FontWeight.Medium)
-                                Text("${article.category} · ${article.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when {
+            loading -> {
+                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator()
+                        Text("Kayıtlar aranıyor...", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            failed -> {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Kütüphane şu anda açılamıyor", fontWeight = FontWeight.SemiBold)
+                        Text("Çevrimdışı bilgi paketi okunamadı. Tekrar deneyebilirsiniz.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { retryToken += 1 }) { Text("Yeniden dene") }
+                    }
+                }
+            }
+            articles.isEmpty() -> {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            if (query.isBlank()) "Bu görünümde kayıt yok" else "\"$query\" için eşleşen kayıt bulunamadı",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text("Farklı bir anahtar kelime deneyebilirsiniz.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            else -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(articles, key = { it.id }) { article ->
+                        Card(modifier = Modifier.fillMaxWidth().clickable { onSelectArticle(article) }) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (imageStore.entry(article.title) != null) {
+                                    LibraryAsyncImage(
+                                        title = article.title,
+                                        imageStore = imageStore,
+                                        height = 44.dp,
+                                        cornerRadius = 8.dp,
+                                        modifier = Modifier.width(44.dp),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(article.title, fontWeight = FontWeight.Medium)
+                                    Text("${article.category} · ${article.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -515,6 +570,7 @@ private fun AssistantScreen(
     onSetGenerating: (Boolean) -> Unit,
     store: KnowledgeStore,
     modelStorage: ModelStorage,
+    onSelectArticle: (Article) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -548,6 +604,8 @@ private fun AssistantScreen(
                     strictGroundedOnly = strictGroundedOnly,
                     searchPassages = { q, cat -> store.search(q, cat, passages = true) },
                     approvedCards = { region -> store.approvedEmergencyCards(region) },
+                    sectionsForArticle = { articleID -> store.sections(articleID) },
+                    guideHeadings = { q -> store.guideHeadings(q) },
                     generateOpen = if (modelReady) {
                         { q, ctx ->
                             val refs = ctx.take(3).joinToString("\n\n") { "Başlık: ${it.title}\n${it.text.take(700)}" }
@@ -608,6 +666,7 @@ private fun AssistantScreen(
             items(messages, key = { it.id }) { msg ->
                 val isUser = msg.role == ChatRole.USER
                 val shareText = msg.answer?.generatedText
+                    ?: msg.answer?.guideSections?.takeIf { it.isNotEmpty() }?.joinToString("\n\n") { "${it.title}\n${it.text}" }
                     ?: msg.answer?.claims?.takeIf { it.isNotEmpty() }?.joinToString("\n\n") { it.text }
                     ?: msg.answer?.sources?.firstOrNull()?.let { "${it.title}\n\n${it.text}" }
                     ?: msg.text
@@ -627,6 +686,13 @@ private fun AssistantScreen(
                             )
                             if (!isUser) {
                                 Text(msg.text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                msg.answer?.sources?.firstOrNull()?.let { firstSource ->
+                                    if (!msg.answer.guideSections.isEmpty() || msg.answer.kind == AnswerKind.SOURCE_EXCERPT) {
+                                        TextButton(onClick = { onSelectArticle(firstSource) }) {
+                                            Text("Tam metni aç: ${firstSource.title}")
+                                        }
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     TextButton(onClick = { clipboard.setText(AnnotatedString(shareText)) }) { Text("Kopyala") }
                                     TextButton(onClick = {
@@ -682,24 +748,44 @@ private fun AssistantScreen(
 private fun EmergencyScreen(store: KnowledgeStore) {
     val context = LocalContext.current
     val region = Locale.getDefault().country
-    val emergencyNumber = SafetyRouter.emergencyNumberForRegion(region)
+    val emergencyEntry = SafetyRouter.emergencyEntryForRegion(region)
+    val emergencyNumber = emergencyEntry?.number
     val cards by produceState(initialValue = emptyList<EmergencyCard>()) {
-        value = withContext(Dispatchers.IO) { runCatching { store.approvedEmergencyCards(region) }.getOrDefault(emptyList()) }
+        value = withContext(Dispatchers.IO) {
+            if (region.isBlank()) emptyList()
+            else runCatching { store.approvedEmergencyCards(region) }.getOrDefault(emptyList())
+        }
     }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FieldPalette.Emergency)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergencyNumber")))
+                    modifier = Modifier.fillMaxWidth().let { mod ->
+                        if (emergencyNumber != null) {
+                            mod.clickable {
+                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergencyNumber")))
+                            }
+                        } else mod
                     }.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("$emergencyNumber Acil Çağrı", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Bölge: ${region.ifEmpty { "TR" }}", color = Color.White.copy(alpha = 0.85f))
+                        Text(
+                            if (emergencyNumber != null) "$emergencyNumber Acil Çağrı" else "Yerel acil yardım",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            if (emergencyEntry != null) {
+                                "Cihaz bölgesi: ${emergencyEntry.region} (konum doğrulaması değildir)"
+                            } else {
+                                "Bölge belirlenemedi · Bulunduğunuz yerin acil hizmetine ulaşın"
+                            },
+                            color = Color.White.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -709,7 +795,14 @@ private fun EmergencyScreen(store: KnowledgeStore) {
                 Card {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Onaylı acil durum kartı bulunmuyor", fontWeight = FontWeight.SemiBold)
-                        Text("Bu bölge için uzman onaylı rehber henüz yayımlanmadı. Acil durumda $emergencyNumber hattını arayın.", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            if (emergencyNumber != null) {
+                                "Bu bölge için uzman onaylı rehber henüz yayımlanmadı. Acil durumda $emergencyNumber hattını arayın."
+                            } else {
+                                "Bu bölge için uzman onaylı rehber henüz yayımlanmadı. Acil durumda bulunduğunuz bölgenin yerel acil hizmetine ulaşın."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -768,8 +861,15 @@ private fun SettingsScreen(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Katı kaynak modu", fontWeight = FontWeight.Medium)
-                                Text("Kapalıyken model sohbet bağlamıyla yardımcı olur", style = MaterialTheme.typography.bodySmall)
+                                Text("Kaynaklı asistan", fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (strictGroundedOnly) {
+                                        "Yalnızca yerel kaynak ve rehberlere dayalı yanıt verir"
+                                    } else {
+                                        "Genel sohbet açık · Yanıtlar kütüphane dışı olarak etiketlenir"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                             Switch(checked = strictGroundedOnly, onCheckedChange = onStrictChange)
                         }
@@ -780,18 +880,21 @@ private fun SettingsScreen(
         item {
             Card {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val engineReady = LlamaBridge.isAvailable
                     Text("Yerel model", fontWeight = FontWeight.Medium)
                     Text(
-                        if (installedBytes != null) "${modelStorage.getInstalledPresetLabel()} ($installedBytes bayt)"
-                        else if (LlamaBridge.isAvailable) "Kurulu değil"
-                        else "Kurulu değil (yerel motor için -PLLAMA_CPP_DIR ile NDK derleyin)",
+                        when {
+                            !engineReady -> "Bu derlemede yerel yapay zekâ motoru yüklü değil. Arama, okuma ve Acil Bilgi çevrimdışı çalışmaya devam eder."
+                            installedBytes != null -> "${modelStorage.getInstalledPresetLabel()} ($installedBytes bayt)"
+                            else -> "Kurulu değil"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModelPreset.entries.forEach { preset ->
                             FilterChip(
                                 selected = selectedPreset == preset,
-                                onClick = { if (!modelBusy) onSelectPreset(preset) },
+                                onClick = { if (!modelBusy && engineReady) onSelectPreset(preset) },
                                 label = { Text(preset.title.removeSuffix(" Q4_K_M")) },
                             )
                         }
@@ -799,12 +902,12 @@ private fun SettingsScreen(
                     Text(selectedPreset.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            enabled = !modelBusy,
+                            enabled = !modelBusy && engineReady,
                             onClick = { onDownload(selectedPreset) },
                         ) { Text("İndir") }
                         OutlinedButton(
                             onClick = { filePicker.launch(arrayOf("*/*")) },
-                            enabled = !modelBusy,
+                            enabled = !modelBusy && engineReady,
                         ) { Text(if (installedBytes == null) "GGUF seç" else "Değiştir") }
                         if (installedBytes != null) {
                             OutlinedButton(

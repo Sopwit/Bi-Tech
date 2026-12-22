@@ -10,8 +10,16 @@ private enum MainTab: Hashable {
 struct BiTechApp: App {
     @StateObject private var assistantSession = AssistantSession()
     @AppStorage("localAIEnabled") private var localAIEnabled = true
-    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
+    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = true
+    @AppStorage("strictGroundedOnlyUserSet") private var strictGroundedOnlyUserSet = false
     @State private var selectedTab: MainTab = .home
+
+    init() {
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: "strictGroundedOnlyUserSet") {
+            defaults.set(true, forKey: "strictGroundedOnly")
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -399,6 +407,7 @@ private struct EmergencyView: View {
         case "AU": return "000"
         case "NZ": return "111"
         case "JP": return "119"
+        case "KR": return "119"
         default: return nil
         }
     }
@@ -1029,7 +1038,7 @@ final class AssistantSession: ObservableObject {
         messages.removeAll()
     }
 
-    func regenerateLast(useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = false) {
+    func regenerateLast(useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = true) {
         guard !isGenerating else { return }
         if messages.last?.role == .assistant {
             messages.removeLast()
@@ -1040,7 +1049,7 @@ final class AssistantSession: ObservableObject {
         send(term, useAI: useAI, categoryID: categoryID, strictGroundedOnly: strictGroundedOnly)
     }
 
-    func send(_ raw: String, useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = false) {
+    func send(_ raw: String, useAI: Bool, categoryID: String?, strictGroundedOnly: Bool = true) {
         let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isGenerating, !term.isEmpty else { return }
         let recentTurns = messages
@@ -1095,7 +1104,7 @@ final class AssistantSession: ObservableObject {
 
 struct AssistantView: View {
     @Binding var useAI: Bool
-    var strictGroundedOnly: Bool = false
+    var strictGroundedOnly: Bool = true
     @ObservedObject var session: AssistantSession
 
     @State private var query = ""
@@ -1819,7 +1828,8 @@ final class ModelDownloadSession: ObservableObject {
 
 struct SettingsView: View {
     @Binding var useAI: Bool
-    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = false
+    @AppStorage("strictGroundedOnly") private var strictGroundedOnly = true
+    @AppStorage("strictGroundedOnlyUserSet") private var strictGroundedOnlyUserSet = false
     @AppStorage("selectedModelPreset") private var selectedPresetRaw = ModelPreset.qwen3_1_7B.rawValue
     @AppStorage("installedModelPreset") private var installedPresetRaw = ""
     @ObservedObject private var modelSession = ModelDownloadSession.shared
@@ -1936,14 +1946,20 @@ struct SettingsView: View {
             .fieldPanel()
 
             if useAI {
-                Toggle(isOn: $strictGroundedOnly) {
+                Toggle(isOn: Binding(
+                    get: { strictGroundedOnly },
+                    set: { newValue in
+                        strictGroundedOnly = newValue
+                        strictGroundedOnlyUserSet = true
+                    }
+                )) {
                     HStack(spacing: 12) {
                         FieldGlyph(name: "checkmark.shield")
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Katı kaynak modu").font(.body.weight(.semibold))
+                            Text("Kaynaklı asistan").font(.body.weight(.semibold))
                             Text(strictGroundedOnly
-                                 ? "Yalnızca ikinci doğrulamadan geçen kısa özetler gösterilir."
-                                 : "Model sohbet bağlamıyla ve kaynak olmasa da yardımcı olur.")
+                                 ? "Yalnızca yerel kaynak ve rehberlere dayalı yanıt verir."
+                                 : "Genel sohbet açık · Yanıtlar kütüphane dışı olarak etiketlenir.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }

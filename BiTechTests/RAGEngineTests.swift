@@ -93,6 +93,21 @@ final class RAGEngineTests: XCTestCase {
         )
         XCTAssertEqual(emergency.kind, .restricted)
         XCTAssertTrue(emergency.guideSections.isEmpty)
+
+        // Even in general chat mode (strictGroundedOnly: false), practical guides bypass free-form generation.
+        let generalChatGuide = try await RAGEngine.answer(
+            "Pansuman ne kadar sürer?",
+            useAI: true, categoryID: nil, store: .shared, strictGroundedOnly: false,
+            generate: generate,
+            generateOpen: { _, _ in
+                await probe.record()
+                return "Üretilmemeli"
+            }
+        )
+        XCTAssertEqual(generalChatGuide.kind, .sourceExcerpt)
+        XCTAssertEqual(generalChatGuide.sources.first?.title, "Pansuman")
+        XCTAssertEqual(generalChatGuide.guideSections.map(\.title), ["Süre ve takip"])
+
         let calls = await probe.count()
         XCTAssertEqual(calls, 0)
     }

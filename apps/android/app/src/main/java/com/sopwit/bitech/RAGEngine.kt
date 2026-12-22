@@ -4,43 +4,59 @@ import java.util.Locale
 
 /**
  * Mirrors iOS RAGEngine. SafetyRouter always runs first; critical and ambiguous
- * high-risk queries never reach the local LLM.
+ * high-risk queries never reach the local LLM. Grounded mode is the default.
  */
 object RAGEngine {
+    private const val PRACTICAL_GUIDE_LICENSE = "Bi-Tech Özgün Rehber (uzman onaylı değildir)"
+
     suspend fun answer(
         query: String,
         useAI: Boolean,
         categoryID: String?,
-        strictGroundedOnly: Boolean = false,
+        strictGroundedOnly: Boolean = true,
         searchPassages: (String, String?) -> List<Article>,
         approvedCards: (String) -> List<EmergencyCard>,
+        sectionsForArticle: (Long) -> List<ArticleSection> = { emptyList() },
+        guideHeadings: (String) -> List<String> = { emptyList() },
         generateOpen: (suspend (String, List<Article>) -> String?)? = null,
         generateGrounded: (suspend (String, List<GroundedClaim>) -> List<GroundedClaim>?)? = null,
     ): Answer {
         when (val route = SafetyRouter.route(query)) {
             is SafetyRouter.Route.Emergency -> {
                 val region = Locale.getDefault().country
-                val card = runCatching { SafetyRouter.card(route.topic, approvedCards(region)) }.getOrNull()
+                val card = if (region.isNotBlank()) {
+                    runCatching { SafetyRouter.card(route.topic, approvedCards(region)) }.getOrNull()
+                } else null
                 if (card != null) {
                     return Answer(
                         kind = AnswerKind.EMERGENCY_CARD,
-                        message = "Onaylı acil bilgi kartı",
+                        message = "Uzman onaylı acil bilgi kartı. Bu sorgu yerel modele gönderilmedi.",
                         sources = emptyList(),
                         emergencyCard = card,
                     )
                 }
                 val num = SafetyRouter.emergencyNumberForRegion(region)
+                val helpMessage = if (num != null) {
+                    "Bu konu için bölgenizde onaylı bir acil bilgi kartı bulunamadı. Acil bir durum söz konusuysa hemen $num hattını arayın. Bu sorgu yerel modele gönderilmedi."
+                } else {
+                    "Bu konu için bölgenizde onaylı bir acil bilgi kartı bulunamadı. Acil bir durum varsa bulunduğunuz bölgenin yerel acil yardım hizmetine ulaşın. Bu sorgu yerel modele gönderilmedi."
+                }
                 return Answer(
                     kind = AnswerKind.RESTRICTED,
-                    message = "Acil bir durum söz konusuysa hemen $num hattını arayın. Bu sorgu yerel modele gönderilmedi.",
+                    message = helpMessage,
                     sources = emptyList(),
                 )
             }
             SafetyRouter.Route.Redirect -> {
                 val num = SafetyRouter.emergencyNumberForRegion()
+                val helpMessage = if (num != null) {
+                    "Bu sorgu güvenli yanıt kapsamı dışında. Onaylı bir rehber bulunamadı; acil bir durum varsa $num hattına ulaşın. Bu sorgu yerel modele gönderilmedi."
+                } else {
+                    "Bu sorgu güvenli yanıt kapsamı dışında. Onaylı bir rehber bulunamadı; acil bir durum varsa yerel acil yardım hizmetine ulaşın. Bu sorgu yerel modele gönderilmedi."
+                }
                 return Answer(
                     kind = AnswerKind.RESTRICTED,
-                    message = "Bu sorgu güvenli yanıt kapsamı dışında. Acil bir durum varsa $num hattına ulaşın. Bu sorgu yerel modele gönderilmedi.",
+                    message = helpMessage,
                     sources = emptyList(),
                 )
             }
@@ -55,13 +71,14 @@ object RAGEngine {
             return Answer(AnswerKind.UNAVAILABLE, "Yerel kütüphane şu anda açılamıyor.", emptyList())
         }
 
-        if (matches.isEmpty()) {
+        val first = matches.firstOrNull()
+        if (first == null) {
             if (useAI && !strictGroundedOnly && generateOpen != null) {
                 val text = generateOpen(query, emptyList())
                 if (!text.isNullOrBlank()) {
                     return Answer(
                         kind = AnswerKind.GENERAL_AI,
-                        message = "Yerel model · Kütüphane dışı yardımcı yanıt",
+                        message = "Genel sohbet · Kütüphane dışı yerel model yanıtı",
                         sources = emptyList(),
                         generatedText = text,
                     )
@@ -75,6 +92,23 @@ object RAGEngine {
             return Answer(AnswerKind.INSUFFICIENT_EVIDENCE, msg, emptyList())
         }
 
+        // Practical guide questions always return the requested local section(s) without calling the model,
+        // whether a model is installed or not.
+        if (first.license == PRACTICAL_GUIDE_LICENSE) {
+            val headings = guideHeadings(query)
+            val sections = if (headings.isEmpty()) {
+                emptyList()
+            } else {
+                sectionsForArticle(first.articleID).filter { it.title in headings }
+            }
+            return Answer(
+                kind = AnswerKind.SOURCE_EXCERPT,
+                message = "Çevrimdışı rehberden alıntı",
+                sources = listOf(first),
+                guideSections = sections,
+            )
+        }
+
         if (!useAI) {
             return Answer(
                 AnswerKind.SOURCE_EXCERPT,
@@ -84,7 +118,7 @@ object RAGEngine {
         }
 
         val eligible = matches.filter {
-            it.license == "CC BY-SA 4.0" || it.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)"
+            it.license == "CC BY-SA 4.0" || it.license == PRACTICAL_GUIDE_LICENSE
         }.take(3)
 
         if (!strictGroundedOnly && generateOpen != null) {
@@ -92,15 +126,16 @@ object RAGEngine {
             if (!text.isNullOrBlank()) {
                 return Answer(
                     kind = AnswerKind.GENERAL_AI,
-                    message = "Yerel model · Kütüphane destekli yanıt",
+                    message = "Genel sohbet · Kütüphane destekli yerel model yanıtı",
                     sources = eligible.ifEmpty { matches },
                     generatedText = text,
                 )
             }
         }
 
-        if (strictGroundedOnly && generateGrounded != null && eligible.isNotEmpty()) {
-            val evidence = eligible.map { GroundedClaim(text = it.text, source = it, excerpt = it.text) }
+        val strictEligible = matches.filter { it.license == "CC BY-SA 4.0" }.take(3)
+        if (strictGroundedOnly && generateGrounded != null && strictEligible.isNotEmpty()) {
+            val evidence = strictEligible.map { GroundedClaim(text = it.text, source = it, excerpt = it.text) }
             val verified = generateGrounded(query, evidence)
             if (!verified.isNullOrEmpty()) {
                 return Answer(

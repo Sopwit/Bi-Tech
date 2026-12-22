@@ -40,7 +40,7 @@ android {
         compose = true
     }
 
-    // Optional NDK llama.cpp bridge: pass -PLLAMACPP_DIR=/path/to/llama.cpp to enable native inference.
+    // Optional NDK llama.cpp bridge: pass -PLLAMA_CPP_DIR=/path/to/llama.cpp to enable native inference.
     val llamaCppDir = providers.gradleProperty("LLAMA_CPP_DIR").orNull
     if (llamaCppDir != null) {
         externalNativeBuild {

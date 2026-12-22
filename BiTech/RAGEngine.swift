@@ -141,7 +141,7 @@ enum RAGEngine {
                 Answer(kind: .sourceExcerpt, message: message, sources: matches)
             }
 
-            if strictGroundedOnly && first.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)" {
+            if first.license == "Bi-Tech Özgün Rehber (uzman onaylı değildir)" {
                 let headings = KnowledgeStore.guideQuery(query).headings
                 let sections: [ArticleSection]
                 if headings.isEmpty {

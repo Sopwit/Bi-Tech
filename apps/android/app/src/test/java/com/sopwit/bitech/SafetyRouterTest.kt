@@ -1,6 +1,7 @@
 package com.sopwit.bitech
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SafetyRouterTest {
@@ -42,5 +43,8 @@ class SafetyRouterTest {
         assertEquals("911", SafetyRouter.emergencyNumberForRegion("US"))
         assertEquals("999", SafetyRouter.emergencyNumberForRegion("GB"))
         assertEquals("000", SafetyRouter.emergencyNumberForRegion("AU"))
+        assertEquals("119", SafetyRouter.emergencyNumberForRegion("KR"))
+        assertNull(SafetyRouter.emergencyNumberForRegion("ZZ"))
+        assertNull(SafetyRouter.emergencyNumberForRegion(""))
     }
 }
