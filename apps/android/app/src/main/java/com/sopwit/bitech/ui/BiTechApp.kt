@@ -1,6 +1,7 @@
 package com.sopwit.bitech.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -31,7 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sopwit.bitech.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -42,6 +46,25 @@ private enum class MainTab(val label: String) {
     EMERGENCY("Acil Bilgi"),
 }
 
+private enum class ReaderTextSize(val label: String, val scale: Float) {
+    COMPACT("Küçük", 0.9f),
+    REGULAR("Orta", 1.0f),
+    LARGE("Büyük", 1.2f),
+}
+
+private enum class ReaderTheme(val label: String, val paper: Color, val ink: Color) {
+    SYSTEM("Sistem", Color.Unspecified, Color.Unspecified),
+    WARM("Sıcak kâğıt", Color(0xFFFAF0DE), Color(0xFF3B2B1F)),
+    NIGHT("Gece", Color(0xFF171C21), Color(0xFFE8EBED)),
+}
+
+private data class ArticleRoute(
+    val articleID: Long,
+    val title: String,
+    val sourcePassage: PassageEvidence? = null,
+    val sourceExcerpt: String? = null,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BiTechApp(
@@ -49,7 +72,8 @@ fun BiTechApp(
     modelStorage: ModelStorage,
     imageStore: LibraryImageStore,
 ) {
-    val prefs = LocalContext.current.getSharedPreferences("bitech_prefs", android.content.Context.MODE_PRIVATE)
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("bitech_prefs", Context.MODE_PRIVATE)
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var useAI by remember { mutableStateOf(prefs.getBoolean("local_ai_enabled", true)) }
     var strictGroundedOnly by remember {
@@ -62,24 +86,34 @@ fun BiTechApp(
             },
         )
     }
+    var userSelectedRegion by remember {
+        mutableStateOf(prefs.getString("selected_emergency_region", "")?.takeIf { it.isNotBlank() })
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showStories by remember { mutableStateOf(false) }
     var selectedStory by remember { mutableStateOf<Article?>(null) }
     var activeCategoryID by remember { mutableStateOf<String?>(null) }
     var showLibrary by remember { mutableStateOf(false) }
-    var selectedArticle by remember { mutableStateOf<Article?>(null) }
+    var selectedArticleRoute by remember { mutableStateOf<ArticleRoute?>(null) }
+
+    // App-root Assistant session state so switching tabs or opening Settings never
+    // orphans a coroutine or leaves isGenerating locked true.
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var isGenerating by remember { mutableStateOf(false) }
+    var streamingText by remember { mutableStateOf("") }
+    var activeAssistantJob by remember { mutableStateOf<Job?>(null) }
+    var generationToken by remember { mutableStateOf(0L) }
 
     // App-root model session state so switching tabs/screens never loses download progress.
     var modelBusy by remember { mutableStateOf(false) }
     var modelDownloadProgress by remember { mutableStateOf<Float?>(null) }
     var modelStatusMessage by remember { mutableStateOf<String?>(null) }
     var installedBytes by remember { mutableStateOf(modelStorage.installedBytes()) }
+    var installedLabel by remember { mutableStateOf(modelStorage.getInstalledPresetLabel()) }
     var selectedPreset by remember { mutableStateOf(modelStorage.getSelectedPreset()) }
     val appScope = rememberCoroutineScope()
-    val hostActivity = LocalContext.current as? Activity
+    val hostActivity = context as? Activity
 
     DisposableEffect(modelDownloadProgress != null) {
         if (modelDownloadProgress != null) {
@@ -88,6 +122,131 @@ fun BiTechApp(
         onDispose {
             hostActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    fun stopAssistantGeneration() {
+        generationToken += 1
+        LlamaBridge.abort()
+        activeAssistantJob?.cancel()
+        activeAssistantJob = null
+        streamingText = ""
+        isGenerating = false
+    }
+
+    fun sendAssistantQuery(raw: String, replaceLast: Boolean = false) {
+        val term = raw.trim()
+        if (isGenerating || term.isEmpty()) return
+        if (replaceLast && messages.lastOrNull()?.role == ChatRole.ASSISTANT) {
+            messages.removeAt(messages.lastIndex)
+        }
+        val history = messages.takeLast(4).joinToString("\n") { msg ->
+            if (msg.role == ChatRole.USER) "Kullanıcı: ${msg.text.take(120)}"
+            else "Asistan: ${(msg.answer?.generatedText ?: msg.text).take(120)}"
+        }
+        if (!replaceLast) {
+            messages.add(ChatMessage(role = ChatRole.USER, text = term))
+        }
+        val runToken = generationToken + 1
+        generationToken = runToken
+        streamingText = ""
+        isGenerating = true
+
+        val job = appScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val modelReady = modelStorage.installedBytes() != null && LlamaBridge.isAvailable
+                    RAGEngine.answer(
+                        query = term,
+                        useAI = useAI,
+                        categoryID = null,
+                        strictGroundedOnly = strictGroundedOnly,
+                        selectedRegion = userSelectedRegion,
+                        searchPassages = { q, cat -> store.search(q, cat, passages = true) },
+                        approvedCards = { region -> store.approvedEmergencyCards(region) },
+                        sectionsForArticle = { articleID -> store.sections(articleID) },
+                        guideHeadings = { q -> store.guideHeadings(q) },
+                        verifyClaims = { passages -> store.verifiedClaims(passages) },
+                        generateOpen = if (modelReady) {
+                            { q, ctx ->
+                                val refs = ctx.take(3).joinToString("\n\n") { "Başlık: ${it.title}\n${it.text.take(700)}" }
+                                val userPrompt = buildString {
+                                    if (history.isNotBlank()) append("Önceki sohbet bağlamı:\n$history\n\n")
+                                    append("Soru: $q")
+                                    if (refs.isNotBlank()) append("\n\nİlgili yerel kütüphane kaynakları:\n$refs")
+                                }
+                                runCatching {
+                                    modelStorage.withActiveModelLock { modelFile ->
+                                        LlamaBridge.generate(
+                                            modelPath = modelFile.absolutePath,
+                                            systemPrompt = "Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın. Önceki bağlamı yalnızca ilgiliyse kullan. Nasıl yapılır sorularında somut adımlarla tarif et.",
+                                            userPrompt = userPrompt,
+                                            maxTokens = 768,
+                                            onPartial = { partial ->
+                                                appScope.launch(Dispatchers.Main) {
+                                                    if (generationToken == runToken && isGenerating) {
+                                                        streamingText = partial
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }.getOrNull()
+                            }
+                        } else null,
+                        generateGrounded = if (modelReady) {
+                            grounded@{ q, evidence ->
+                                runCatching {
+                                    modelStorage.withActiveModelLock { modelFile ->
+                                        val sources = evidence.mapIndexed { idx, item ->
+                                            "[${idx + 1}] ${item.source.title}\n${item.text}"
+                                        }.joinToString("\n\n")
+                                        val draft = LlamaBridge.generate(
+                                            modelPath = modelFile.absolutePath,
+                                            systemPrompt = "Türkçe yanıtla. En fazla iki kısa kaynaklı iddia yaz. Biçim: kaynak_no|Türkçe cümle. Yetersizse 0 yaz.",
+                                            userPrompt = "Soru: $q\n\nKaynaklar:\n$sources",
+                                            maxTokens = 180,
+                                        ) ?: return@withActiveModelLock null
+                                        val proposed = ClaimVerifier.citedClaims(draft, evidence) ?: return@withActiveModelLock null
+                                        if (proposed.isEmpty()) return@withActiveModelLock emptyList()
+                                        val review = proposed.mapIndexed { idx, c ->
+                                            "${idx + 1}. İddia: ${c.text}\nDayanak: ${c.excerpt.orEmpty()}"
+                                        }.joinToString("\n\n")
+                                        val verdict = LlamaBridge.generate(
+                                            modelPath = modelFile.absolutePath,
+                                            systemPrompt = "Yalnızca her iddia dayanağından açıkça çıkıyorsa EVET, aksi halde HAYIR yaz.",
+                                            userPrompt = "Soru: $q\n\n$review",
+                                            maxTokens = 8,
+                                        ) ?: return@withActiveModelLock null
+                                        if (ClaimVerifier.isAffirmativeVerdict(verdict)) proposed else null
+                                    }
+                                }.getOrNull()
+                            }
+                        } else null,
+                    )
+                }
+                if (generationToken == runToken) {
+                    messages.add(ChatMessage(role = ChatRole.ASSISTANT, text = result.message, answer = result))
+                }
+            } catch (_: CancellationException) {
+                // Intentionally cancelled; do not append partial/stale output.
+            } catch (_: Throwable) {
+                if (generationToken == runToken) {
+                    val errAnswer = Answer(
+                        kind = AnswerKind.UNAVAILABLE,
+                        message = "Yanıt oluşturulurken bir hata oluştu. Tekrar deneyebilirsiniz.",
+                        sources = emptyList(),
+                    )
+                    messages.add(ChatMessage(role = ChatRole.ASSISTANT, text = errAnswer.message, answer = errAnswer))
+                }
+            } finally {
+                if (generationToken == runToken) {
+                    streamingText = ""
+                    isGenerating = false
+                    activeAssistantJob = null
+                }
+            }
+        }
+        activeAssistantJob = job
     }
 
     val categories by produceState(initialValue = emptyList<LibraryCategory>()) {
@@ -107,21 +266,21 @@ fun BiTechApp(
                             showSettings -> "Ayarlar"
                             selectedStory != null -> selectedStory?.title ?: "Okuma"
                             showStories -> "Hikâyeler ve Okuma"
-                            selectedArticle != null -> selectedArticle?.title ?: "Kaynak"
+                            selectedArticleRoute != null -> selectedArticleRoute?.title ?: "Kaynak"
                             showLibrary -> "Kütüphane"
                             else -> selectedTab.label
                         },
                     )
                 },
                 navigationIcon = {
-                    if (showLicenses || showSettings || showLibrary || selectedArticle != null || showStories || selectedStory != null) {
+                    if (showLicenses || showSettings || showLibrary || selectedArticleRoute != null || showStories || selectedStory != null) {
                         IconButton(onClick = {
                             when {
                                 showLicenses -> showLicenses = false
                                 showSettings -> showSettings = false
                                 selectedStory != null -> selectedStory = null
                                 showStories -> showStories = false
-                                selectedArticle != null -> selectedArticle = null
+                                selectedArticleRoute != null -> selectedArticleRoute = null
                                 showLibrary -> showLibrary = false
                             }
                         }) {
@@ -130,7 +289,7 @@ fun BiTechApp(
                     }
                 },
                 actions = {
-                    if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null && !showStories && selectedStory == null) {
+                    if (!showSettings && !showLicenses && !showLibrary && selectedArticleRoute == null && !showStories && selectedStory == null) {
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Ayarlar")
                         }
@@ -139,7 +298,7 @@ fun BiTechApp(
             )
         },
         bottomBar = {
-            if (!showSettings && !showLicenses && !showLibrary && selectedArticle == null && !showStories && selectedStory == null) {
+            if (!showSettings && !showLicenses && !showLibrary && selectedArticleRoute == null && !showStories && selectedStory == null) {
                 NavigationBar {
                     MainTab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -179,6 +338,14 @@ fun BiTechApp(
                             .putBoolean("strict_grounded_only_user_set", true)
                             .apply()
                     },
+                    userSelectedRegion = userSelectedRegion,
+                    onSelectRegion = { region ->
+                        userSelectedRegion = region
+                        val editor = prefs.edit()
+                        if (region.isNullOrBlank()) editor.remove("selected_emergency_region")
+                        else editor.putString("selected_emergency_region", region)
+                        editor.apply()
+                    },
                     modelStorage = modelStorage,
                     selectedPreset = selectedPreset,
                     onSelectPreset = {
@@ -186,6 +353,7 @@ fun BiTechApp(
                         modelStorage.setSelectedPreset(it)
                     },
                     installedBytes = installedBytes,
+                    installedLabel = installedLabel,
                     modelBusy = modelBusy,
                     downloadProgress = modelDownloadProgress,
                     statusMessage = modelStatusMessage,
@@ -193,7 +361,12 @@ fun BiTechApp(
                         if (!modelBusy) {
                             modelBusy = true
                             modelDownloadProgress = 0f
-                            modelStatusMessage = "${preset.title} indiriliyor (ekran açık tutulur)..."
+                            val resumable = modelStorage.partialBytes(preset)
+                            modelStatusMessage = if (resumable > 0L) {
+                                "${preset.title} indirmeye devam ediliyor (${resumable / (1024 * 1024)} MB kayıtlı)..."
+                            } else {
+                                "${preset.title} indiriliyor (ekran açık tutulur)..."
+                            }
                             appScope.launch {
                                 modelStatusMessage = withContext(Dispatchers.IO) {
                                     runCatching {
@@ -201,6 +374,7 @@ fun BiTechApp(
                                     }.fold(
                                         onSuccess = {
                                             installedBytes = it.bytes
+                                            installedLabel = modelStorage.getInstalledPresetLabel()
                                             "${preset.title} indirildi ve doğrulandı (${it.sha256.take(12)}…)."
                                         },
                                         onFailure = { it.message ?: "İndirme hatası" },
@@ -211,8 +385,12 @@ fun BiTechApp(
                             }
                         }
                     },
+                    onPauseDownload = {
+                        modelStorage.cancelDownload()
+                    },
                     onImport = { uri, preset ->
                         if (!modelBusy) {
+                            stopAssistantGeneration()
                             modelBusy = true
                             modelStatusMessage = "Model kopyalanıyor ve doğrulanıyor..."
                             appScope.launch {
@@ -220,9 +398,9 @@ fun BiTechApp(
                                     runCatching { modelStorage.install(uri, preset.sha256) }
                                         .fold(
                                             onSuccess = {
-                                                modelStorage.setInstalledPreset(preset)
                                                 installedBytes = it.bytes
-                                                "${preset.title} kuruldu (${it.sha256.take(12)}…)."
+                                                installedLabel = modelStorage.getInstalledPresetLabel()
+                                                "${it.preset?.title ?: preset.title} kuruldu (${it.sha256.take(12)}…)."
                                             },
                                             onFailure = { it.message ?: "Kurulum hatası" },
                                         )
@@ -231,14 +409,17 @@ fun BiTechApp(
                             }
                         }
                     },
-                    onVerify = { preset ->
+                    onVerify = {
                         if (!modelBusy) {
                             modelBusy = true
                             appScope.launch {
                                 modelStatusMessage = withContext(Dispatchers.IO) {
-                                    runCatching { modelStorage.verifyInstalledModel(preset.sha256) }
+                                    runCatching { modelStorage.verifyInstalledModel() }
                                         .fold(
-                                            onSuccess = { "Doğrulandı: ${it.sha256.take(12)}…" },
+                                            onSuccess = {
+                                                installedLabel = modelStorage.getInstalledPresetLabel()
+                                                "Doğrulandı (${it.preset?.title ?: "Yerel model"}): ${it.sha256.take(12)}…"
+                                            },
                                             onFailure = { it.message ?: "Doğrulama hatası" },
                                         )
                                 }
@@ -247,8 +428,10 @@ fun BiTechApp(
                         }
                     },
                     onRemove = {
+                        stopAssistantGeneration()
                         modelStorage.remove()
                         installedBytes = null
+                        installedLabel = modelStorage.getInstalledPresetLabel()
                         modelStatusMessage = "Model dosyası kaldırıldı."
                     },
                     metadata = metadata,
@@ -256,12 +439,21 @@ fun BiTechApp(
                 )
                 selectedStory != null -> StoryReaderScreen(selectedStory!!)
                 showStories -> StoriesListScreen(store = store, onSelectStory = { selectedStory = it })
-                selectedArticle != null -> ArticleDetailScreen(selectedArticle!!, imageStore = imageStore)
+                selectedArticleRoute != null -> ArticleDetailScreen(
+                    route = selectedArticleRoute!!,
+                    store = store,
+                    imageStore = imageStore,
+                )
                 showLibrary -> LibraryScreen(
                     store = store,
                     imageStore = imageStore,
                     initialCategoryID = activeCategoryID,
-                    onSelectArticle = { selectedArticle = it },
+                    onSelectArticle = { article ->
+                        selectedArticleRoute = ArticleRoute(
+                            articleID = article.articleID,
+                            title = article.title,
+                        )
+                    },
                 )
                 selectedTab == MainTab.HOME -> HomeScreen(
                     categories = categories.filter { it.parentID == null && it.id != "stories" },
@@ -276,16 +468,24 @@ fun BiTechApp(
                     onOpenStories = { showStories = true },
                 )
                 selectedTab == MainTab.ASSISTANT -> AssistantScreen(
-                    useAI = useAI,
-                    strictGroundedOnly = strictGroundedOnly,
                     messages = messages,
                     isGenerating = isGenerating,
-                    onSetGenerating = { isGenerating = it },
-                    store = store,
-                    modelStorage = modelStorage,
-                    onSelectArticle = { selectedArticle = it },
+                    streamingText = streamingText,
+                    onSend = { query, replaceLast -> sendAssistantQuery(query, replaceLast) },
+                    onStop = { stopAssistantGeneration() },
+                    onOpenFullArticle = { source ->
+                        selectedArticleRoute = ArticleRoute(
+                            articleID = source.articleID,
+                            title = source.title,
+                            sourcePassage = source.passage,
+                            sourceExcerpt = if (source.passage != null) source.text else null,
+                        )
+                    },
                 )
-                selectedTab == MainTab.EMERGENCY -> EmergencyScreen(store = store)
+                selectedTab == MainTab.EMERGENCY -> EmergencyScreen(
+                    store = store,
+                    userSelectedRegion = userSelectedRegion,
+                )
             }
         }
     }
@@ -394,15 +594,88 @@ private fun HomeScreen(
 
 @Composable
 private fun StoriesListScreen(store: KnowledgeStore, onSelectStory: (Article) -> Unit) {
-    val stories by produceState(initialValue = emptyList<Article>()) {
-        value = withContext(Dispatchers.IO) { runCatching { store.stories() }.getOrDefault(emptyList()) }
+    var stories by remember { mutableStateOf<List<Article>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var retryToken by remember { mutableStateOf(0) }
+
+    LaunchedEffect(retryToken) {
+        loading = true
+        withContext(Dispatchers.IO) {
+            runCatching { store.stories() }
+                .onSuccess {
+                    stories = it
+                    failed = false
+                }
+                .onFailure {
+                    stories = emptyList()
+                    failed = true
+                }
+        }
+        loading = false
     }
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(stories, key = { it.id }) { story ->
-            Card(modifier = Modifier.fillMaxWidth().clickable { onSelectStory(story) }) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(story.title, fontWeight = FontWeight.Medium)
-                    Text(story.source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    val filtered = remember(stories, query) {
+        val term = query.trim().lowercase(Locale("tr", "TR"))
+        if (term.isEmpty()) stories
+        else stories.filter {
+            it.title.lowercase(Locale("tr", "TR")).contains(term) ||
+                it.source.lowercase(Locale("tr", "TR")).contains(term)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Başlık veya tür ara") },
+            singleLine = true,
+        )
+        when {
+            loading -> {
+                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator()
+                        Text("Okumalar yükleniyor...", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            failed -> {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Okumalar açılamadı", fontWeight = FontWeight.SemiBold)
+                        Text("Çevrimdışı okuma rafı yüklenirken bir hata oluştu.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { retryToken += 1 }) { Text("Yeniden dene") }
+                    }
+                }
+            }
+            filtered.isEmpty() -> {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            if (stories.isEmpty()) "Henüz okuma yok" else "\"$query\" için eşleşen okuma bulunamadı",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text("Farklı bir başlık veya tür deneyebilirsiniz.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            else -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(filtered, key = { it.id }) { story ->
+                        val wordCount = remember(story.text) {
+                            story.text.split(Regex("\\s+")).count { it.isNotBlank() }
+                        }
+                        val minutes = ((wordCount + 219) / 220).coerceAtLeast(1)
+                        Card(modifier = Modifier.fillMaxWidth().clickable { onSelectStory(story) }) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(story.title, fontWeight = FontWeight.Medium)
+                                Text("Yaklaşık $minutes dk · ${story.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -411,11 +684,90 @@ private fun StoriesListScreen(store: KnowledgeStore, onSelectStory: (Article) ->
 
 @Composable
 private fun StoryReaderScreen(story: Article) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text(story.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-        item { Text(story.text, style = MaterialTheme.typography.bodyLarge, lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.25f) }
-        item {
-            Text("${story.source} · ${story.license}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("bitech_reader_prefs", Context.MODE_PRIVATE) }
+    val paragraphs = remember(story.text) {
+        story.text.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    val positionKey = remember(story) { "reader.position.${story.articleID}.${story.revision}" }
+    var textSize by remember {
+        val saved = prefs.getString("reader.textSize", ReaderTextSize.REGULAR.name)
+        mutableStateOf(ReaderTextSize.entries.firstOrNull { it.name == saved } ?: ReaderTextSize.REGULAR)
+    }
+    var theme by remember {
+        val saved = prefs.getString("reader.theme", ReaderTheme.SYSTEM.name)
+        mutableStateOf(ReaderTheme.entries.firstOrNull { it.name == saved } ?: ReaderTheme.SYSTEM)
+    }
+    val savedIndex = remember(positionKey) { prefs.getInt(positionKey, 0).coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0)) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = savedIndex)
+
+    LaunchedEffect(listState.firstVisibleItemIndex) {
+        prefs.edit().putInt(positionKey, listState.firstVisibleItemIndex).apply()
+    }
+
+    val backgroundColor = if (theme == ReaderTheme.SYSTEM) MaterialTheme.colorScheme.background else theme.paper
+    val inkColor = if (theme == ReaderTheme.SYSTEM) MaterialTheme.colorScheme.onBackground else theme.ink
+    val secondaryInk = inkColor.copy(alpha = 0.72f)
+
+    Column(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ReaderTextSize.entries.forEach { option ->
+                FilterChip(
+                    selected = textSize == option,
+                    onClick = {
+                        textSize = option
+                        prefs.edit().putString("reader.textSize", option.name).apply()
+                    },
+                    label = { Text(option.label) },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            ReaderTheme.entries.forEach { option ->
+                FilterChip(
+                    selected = theme == option,
+                    onClick = {
+                        theme = option
+                        prefs.edit().putString("reader.theme", option.name).apply()
+                    },
+                    label = { Text(option.label.take(1)) },
+                )
+            }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+        ) {
+            item {
+                Text(
+                    story.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = inkColor,
+                )
+            }
+            items(paragraphs.size) { index ->
+                Text(
+                    paragraphs[index],
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = MaterialTheme.typography.bodyLarge.fontSize * textSize.scale,
+                        lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * textSize.scale * 1.25f,
+                    ),
+                    color = inkColor,
+                )
+            }
+            item {
+                Text(
+                    "${story.source} · ${story.license}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = secondaryInk,
+                )
+            }
         }
     }
 }
@@ -518,41 +870,120 @@ private fun LibraryScreen(
 }
 
 @Composable
-private fun ArticleDetailScreen(article: Article, imageStore: LibraryImageStore) {
+private fun ArticleDetailScreen(
+    route: ArticleRoute,
+    store: KnowledgeStore,
+    imageStore: LibraryImageStore,
+) {
     val context = LocalContext.current
-    val imageEntry = remember(article.title) { imageStore.entry(article.title) }
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (imageEntry != null) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LibraryAsyncImage(
-                        title = article.title,
-                        imageStore = imageStore,
-                        height = 200.dp,
-                        cornerRadius = 12.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val attribution = buildString {
-                        append("Görsel: ${imageEntry.license}")
-                        imageEntry.author?.let { append(" · $it") }
-                    }
-                    Text(attribution, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var article by remember(route.articleID) { mutableStateOf<Article?>(null) }
+    var loading by remember(route.articleID) { mutableStateOf(true) }
+    var failed by remember(route.articleID) { mutableStateOf(false) }
+    var retryToken by remember(route.articleID) { mutableStateOf(0) }
+
+    LaunchedEffect(route.articleID, retryToken) {
+        loading = true
+        failed = false
+        withContext(Dispatchers.IO) {
+            runCatching { store.article(route.articleID) }
+                .onSuccess { loaded ->
+                    article = loaded
+                    failed = false
+                }
+                .onFailure {
+                    article = null
+                    failed = true
+                }
+        }
+        loading = false
+    }
+
+    when {
+        loading -> {
+            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator()
+                    Text("Tam metin yükleniyor...", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        item { Text(article.text, style = MaterialTheme.typography.bodyLarge) }
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Kaynak: ${article.source}", style = MaterialTheme.typography.bodySmall)
-                    Text("Kategori: ${article.category}", style = MaterialTheme.typography.bodySmall)
-                    Text("Lisans: ${article.license}", style = MaterialTheme.typography.bodySmall)
-                    val url = article.sourceURL
-                    if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
-                        TextButton(onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }) {
-                            Text("Kaynağı aç")
+        failed -> {
+            Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Kayıt açılamadı", fontWeight = FontWeight.SemiBold)
+                        Text("Yerel bilgi paketinden tam metin yüklenemedi. Tekrar deneyebilirsiniz.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { retryToken += 1 }) { Text("Yeniden dene") }
+                    }
+                }
+            }
+        }
+        article == null -> {
+            Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Kayıt bulunamadı", fontWeight = FontWeight.SemiBold)
+                        Text("Bu makale yerel bilgi paketinde mevcut değil.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        else -> {
+            val fullArticle = article!!
+            val imageEntry = remember(fullArticle.title) { imageStore.entry(fullArticle.title) }
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (route.sourcePassage != null) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = FieldPalette.Panel),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "Asistan kaynağı · ${route.sourcePassage.section}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                route.sourceExcerpt?.takeIf { it.isNotBlank() }?.let { excerpt ->
+                                    Text(excerpt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (imageEntry != null) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            LibraryAsyncImage(
+                                title = fullArticle.title,
+                                imageStore = imageStore,
+                                height = 200.dp,
+                                cornerRadius = 12.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            val attribution = buildString {
+                                append("Görsel: ${imageEntry.license}")
+                                imageEntry.author?.let { append(" · $it") }
+                            }
+                            Text(attribution, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                item { Text(fullArticle.text, style = MaterialTheme.typography.bodyLarge) }
+                item {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Kaynak: ${fullArticle.source}", style = MaterialTheme.typography.bodySmall)
+                            Text("Kategori: ${fullArticle.category}", style = MaterialTheme.typography.bodySmall)
+                            Text("Lisans: ${fullArticle.license}", style = MaterialTheme.typography.bodySmall)
+                            val url = fullArticle.sourceURL
+                            if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
+                                TextButton(onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }) {
+                                    Text("Kaynağı aç")
+                                }
+                            }
                         }
                     }
                 }
@@ -563,100 +994,16 @@ private fun ArticleDetailScreen(article: Article, imageStore: LibraryImageStore)
 
 @Composable
 private fun AssistantScreen(
-    useAI: Boolean,
-    strictGroundedOnly: Boolean,
-    messages: MutableList<ChatMessage>,
+    messages: List<ChatMessage>,
     isGenerating: Boolean,
-    onSetGenerating: (Boolean) -> Unit,
-    store: KnowledgeStore,
-    modelStorage: ModelStorage,
-    onSelectArticle: (Article) -> Unit,
+    streamingText: String,
+    onSend: (String, Boolean) -> Unit,
+    onStop: () -> Unit,
+    onOpenFullArticle: (Article) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var input by remember { mutableStateOf("") }
-    var streamingText by remember { mutableStateOf("") }
-
-    fun send(raw: String, replaceLast: Boolean = false) {
-        val term = raw.trim()
-        if (isGenerating || term.isEmpty()) return
-        if (replaceLast && messages.lastOrNull()?.role == ChatRole.ASSISTANT) {
-            messages.removeAt(messages.lastIndex)
-        }
-        val history = messages.takeLast(4).joinToString("\n") { msg ->
-            if (msg.role == ChatRole.USER) "Kullanıcı: ${msg.text.take(120)}"
-            else "Asistan: ${(msg.answer?.generatedText ?: msg.text).take(120)}"
-        }
-        if (!replaceLast) {
-            messages.add(ChatMessage(role = ChatRole.USER, text = term))
-            input = ""
-        }
-        streamingText = ""
-        onSetGenerating(true)
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val modelReady = modelStorage.installedBytes() != null && LlamaBridge.isAvailable
-                RAGEngine.answer(
-                    query = term,
-                    useAI = useAI,
-                    categoryID = null,
-                    strictGroundedOnly = strictGroundedOnly,
-                    searchPassages = { q, cat -> store.search(q, cat, passages = true) },
-                    approvedCards = { region -> store.approvedEmergencyCards(region) },
-                    sectionsForArticle = { articleID -> store.sections(articleID) },
-                    guideHeadings = { q -> store.guideHeadings(q) },
-                    generateOpen = if (modelReady) {
-                        { q, ctx ->
-                            val refs = ctx.take(3).joinToString("\n\n") { "Başlık: ${it.title}\n${it.text.take(700)}" }
-                            val userPrompt = buildString {
-                                if (history.isNotBlank()) append("Önceki sohbet bağlamı:\n$history\n\n")
-                                append("Soru: $q")
-                                if (refs.isNotBlank()) append("\n\nİlgili yerel kütüphane kaynakları:\n$refs")
-                            }
-                            LlamaBridge.generate(
-                                modelPath = modelStorage.activeModelFile.absolutePath,
-                                systemPrompt = "Sen yardımsever, pratik ve net bir Türkçe bilgi asistanısın. Önceki bağlamı yalnızca ilgiliyse kullan. Nasıl yapılır sorularında somut adımlarla tarif et.",
-                                userPrompt = userPrompt,
-                                maxTokens = 768,
-                                onPartial = { partial ->
-                                    scope.launch(Dispatchers.Main) { streamingText = partial }
-                                },
-                            )
-                        }
-                    } else null,
-                    generateGrounded = if (modelReady) {
-                        grounded@{ q, evidence ->
-                            val sources = evidence.mapIndexed { idx, item ->
-                                "[${idx + 1}] ${item.source.title}\n${item.text}"
-                            }.joinToString("\n\n")
-                            val draft = LlamaBridge.generate(
-                                modelPath = modelStorage.activeModelFile.absolutePath,
-                                systemPrompt = "Türkçe yanıtla. En fazla iki kısa kaynaklı iddia yaz. Biçim: kaynak_no|Türkçe cümle. Yetersizse 0 yaz.",
-                                userPrompt = "Soru: $q\n\nKaynaklar:\n$sources",
-                                maxTokens = 180,
-                            ) ?: return@grounded null
-                            val proposed = ClaimVerifier.citedClaims(draft, evidence) ?: return@grounded null
-                            if (proposed.isEmpty()) return@grounded emptyList()
-                            val review = proposed.mapIndexed { idx, c ->
-                                "${idx + 1}. İddia: ${c.text}\nDayanak: ${c.excerpt.orEmpty()}"
-                            }.joinToString("\n\n")
-                            val verdict = LlamaBridge.generate(
-                                modelPath = modelStorage.activeModelFile.absolutePath,
-                                systemPrompt = "Yalnızca her iddia dayanağından açıkça çıkıyorsa EVET, aksi halde HAYIR yaz.",
-                                userPrompt = "Soru: $q\n\n$review",
-                                maxTokens = 8,
-                            ) ?: return@grounded null
-                            if (ClaimVerifier.isAffirmativeVerdict(verdict)) proposed else null
-                        }
-                    } else null,
-                )
-            }
-            streamingText = ""
-            messages.add(ChatMessage(role = ChatRole.ASSISTANT, text = result.message, answer = result))
-            onSetGenerating(false)
-        }
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -688,7 +1035,7 @@ private fun AssistantScreen(
                                 Text(msg.text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 msg.answer?.sources?.firstOrNull()?.let { firstSource ->
                                     if (!msg.answer.guideSections.isEmpty() || msg.answer.kind == AnswerKind.SOURCE_EXCERPT) {
-                                        TextButton(onClick = { onSelectArticle(firstSource) }) {
+                                        TextButton(onClick = { onOpenFullArticle(firstSource) }) {
                                             Text("Tam metni aç: ${firstSource.title}")
                                         }
                                     }
@@ -705,7 +1052,7 @@ private fun AssistantScreen(
                                     if (messages.lastOrNull()?.id == msg.id && !isGenerating) {
                                         val lastUser = messages.lastOrNull { it.role == ChatRole.USER }?.text
                                         if (lastUser != null) {
-                                            TextButton(onClick = { send(lastUser, replaceLast = true) }) { Text("Yeniden") }
+                                            TextButton(onClick = { onSend(lastUser, true) }) { Text("Yeniden") }
                                         }
                                     }
                                 }
@@ -736,26 +1083,45 @@ private fun AssistantScreen(
             )
             Spacer(Modifier.width(8.dp))
             if (isGenerating) {
-                Button(onClick = { LlamaBridge.abort() }) { Text("Durdur") }
+                Button(onClick = onStop) { Text("Durdur") }
             } else {
-                Button(onClick = { send(input) }, enabled = input.isNotBlank()) { Text("Gönder") }
+                Button(
+                    onClick = {
+                        val term = input.trim()
+                        if (term.isNotEmpty()) {
+                            input = ""
+                            onSend(term, false)
+                        }
+                    },
+                    enabled = input.isNotBlank(),
+                ) { Text("Gönder") }
             }
         }
     }
 }
 
 @Composable
-private fun EmergencyScreen(store: KnowledgeStore) {
+private fun EmergencyScreen(
+    store: KnowledgeStore,
+    userSelectedRegion: String?,
+) {
     val context = LocalContext.current
-    val region = Locale.getDefault().country
-    val emergencyEntry = SafetyRouter.emergencyEntryForRegion(region)
+    val deviceRegion = Locale.getDefault().country
+    val effectiveRegion = userSelectedRegion?.takeIf { it.isNotBlank() } ?: deviceRegion
+    val emergencyEntry = SafetyRouter.emergencyEntryForRegion(effectiveRegion)
     val emergencyNumber = emergencyEntry?.number
-    val cards by produceState(initialValue = emptyList<EmergencyCard>()) {
+    val cards by produceState(initialValue = emptyList<EmergencyCard>(), effectiveRegion) {
         value = withContext(Dispatchers.IO) {
-            if (region.isBlank()) emptyList()
-            else runCatching { store.approvedEmergencyCards(region) }.getOrDefault(emptyList())
+            if (effectiveRegion.isBlank()) emptyList()
+            else runCatching { store.approvedEmergencyCards(effectiveRegion) }.getOrDefault(emptyList())
         }
     }
+    val directories by produceState(initialValue = emptyList<Article>()) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { store.officialDirectories() }.getOrDefault(emptyList())
+        }
+    }
+
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FieldPalette.Emergency)) {
@@ -778,10 +1144,13 @@ private fun EmergencyScreen(store: KnowledgeStore) {
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            if (emergencyEntry != null) {
-                                "Cihaz bölgesi: ${emergencyEntry.region} (konum doğrulaması değildir)"
-                            } else {
-                                "Bölge belirlenemedi · Bulunduğunuz yerin acil hizmetine ulaşın"
+                            when {
+                                !userSelectedRegion.isNullOrBlank() && emergencyEntry != null ->
+                                    "Seçili bölge: ${emergencyEntry.region} (konum doğrulaması değildir)"
+                                emergencyEntry != null ->
+                                    "Cihaz bölgesi: ${emergencyEntry.region} (konum doğrulaması değildir)"
+                                else ->
+                                    "Bölge belirlenemedi · Bulunduğunuz yerin acil hizmetine ulaşın"
                             },
                             color = Color.White.copy(alpha = 0.85f),
                             style = MaterialTheme.typography.bodySmall,
@@ -793,7 +1162,7 @@ private fun EmergencyScreen(store: KnowledgeStore) {
         if (cards.isEmpty()) {
             item {
                 Card {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Onaylı acil durum kartı bulunmuyor", fontWeight = FontWeight.SemiBold)
                         Text(
                             if (emergencyNumber != null) {
@@ -803,6 +1172,28 @@ private fun EmergencyScreen(store: KnowledgeStore) {
                             },
                             style = MaterialTheme.typography.bodySmall,
                         )
+                    }
+                }
+            }
+            if (directories.isNotEmpty()) {
+                item {
+                    Text("Çevrimdışı resmî kurum dizini", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+                items(directories, key = { it.id }) { dir ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(dir.title, fontWeight = FontWeight.SemiBold)
+                            Text(dir.text, style = MaterialTheme.typography.bodySmall)
+                            Text("Kaynak: ${dir.source}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val url = dir.sourceURL
+                            if (url != null && url.startsWith("https://")) {
+                                TextButton(onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }) {
+                                    Text("Resmî sayfayı aç")
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -826,16 +1217,20 @@ private fun SettingsScreen(
     onUseAIChange: (Boolean) -> Unit,
     strictGroundedOnly: Boolean,
     onStrictChange: (Boolean) -> Unit,
+    userSelectedRegion: String?,
+    onSelectRegion: (String?) -> Unit,
     modelStorage: ModelStorage,
     selectedPreset: ModelPreset,
     onSelectPreset: (ModelPreset) -> Unit,
     installedBytes: Long?,
+    installedLabel: String,
     modelBusy: Boolean,
     downloadProgress: Float?,
     statusMessage: String?,
     onDownload: (ModelPreset) -> Unit,
+    onPauseDownload: () -> Unit,
     onImport: (Uri, ModelPreset) -> Unit,
-    onVerify: (ModelPreset) -> Unit,
+    onVerify: () -> Unit,
     onRemove: () -> Unit,
     metadata: Map<String, String>,
     onOpenLicenses: () -> Unit,
@@ -845,6 +1240,7 @@ private fun SettingsScreen(
             onImport(uri, selectedPreset)
         }
     }
+    val regionChoices = listOf(null to "Cihaz bölgesi", "TR" to "TR", "US" to "US", "GB" to "GB", "DE" to "DE")
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -880,12 +1276,33 @@ private fun SettingsScreen(
         item {
             Card {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Acil yardım bölgesi", fontWeight = FontWeight.Medium)
+                    Text(
+                        "Seçili bölge fiziksel konum doğrulaması değildir; yalnızca acil çağrı yönlendirmesinde kullanılır.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        regionChoices.forEach { (code, label) ->
+                            FilterChip(
+                                selected = userSelectedRegion == code,
+                                onClick = { onSelectRegion(code) },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val engineReady = LlamaBridge.isAvailable
                     Text("Yerel model", fontWeight = FontWeight.Medium)
                     Text(
                         when {
                             !engineReady -> "Bu derlemede yerel yapay zekâ motoru yüklü değil. Arama, okuma ve Acil Bilgi çevrimdışı çalışmaya devam eder."
-                            installedBytes != null -> "${modelStorage.getInstalledPresetLabel()} ($installedBytes bayt)"
+                            installedBytes != null -> "$installedLabel ($installedBytes bayt)"
                             else -> "Kurulu değil"
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -901,10 +1318,16 @@ private fun SettingsScreen(
                     }
                     Text(selectedPreset.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = !modelBusy && engineReady,
-                            onClick = { onDownload(selectedPreset) },
-                        ) { Text("İndir") }
+                        if (downloadProgress != null) {
+                            OutlinedButton(onClick = onPauseDownload) { Text("Duraklat") }
+                        } else {
+                            Button(
+                                enabled = !modelBusy && engineReady,
+                                onClick = { onDownload(selectedPreset) },
+                            ) {
+                                Text(if (modelStorage.partialBytes(selectedPreset) > 0L) "Devam et" else "İndir")
+                            }
+                        }
                         OutlinedButton(
                             onClick = { filePicker.launch(arrayOf("*/*")) },
                             enabled = !modelBusy && engineReady,
@@ -912,7 +1335,7 @@ private fun SettingsScreen(
                         if (installedBytes != null) {
                             OutlinedButton(
                                 enabled = !modelBusy,
-                                onClick = { onVerify(selectedPreset) },
+                                onClick = onVerify,
                             ) { Text("Doğrula") }
                             OutlinedButton(
                                 enabled = !modelBusy,
@@ -922,6 +1345,7 @@ private fun SettingsScreen(
                     }
                     downloadProgress?.let { p ->
                         LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                        Text("Ön plan indirmesi · Ekran açık tutulur · İptal halinde kısmi dosya korunur.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     statusMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
                 }

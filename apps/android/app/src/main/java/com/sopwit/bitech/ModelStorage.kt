@@ -39,19 +39,31 @@ enum class ModelPreset(
 data class InstalledModel(
     val bytes: Long,
     val sha256: String,
+    val preset: ModelPreset? = null,
 )
+
+class DownloadCancelledException : Exception("İndirme duraklatıldı. Kısmi dosya korundu; kaldığınız yerden devam edebilirsiniz.")
 
 /**
  * Manages app-private GGUF model files with 2x free-space validation,
- * Content-Range validation on resumed downloads, GGUF magic header verification,
- * streaming SHA-256 verification, and atomic replacement that preserves the
- * active model on any error. Mirrors iOS ModelStorage.
+ * Content-Range validation on resumed downloads, cooperative pause/cancel
+ * preserving valid partial files, GGUF magic header verification,
+ * streaming SHA-256 verification, and strictly atomic replacement that
+ * preserves the active model on any error. Mirrors iOS ModelStorage.
  */
 class ModelStorage(private val context: Context) {
     private val prefs = context.getSharedPreferences("bitech_prefs", Context.MODE_PRIVATE)
     private val modelsDir = File(context.filesDir, "models")
     private val swapLock = Any()
+
+    @Volatile
+    private var downloadCancelled = false
+
     val activeModelFile = File(modelsDir, "active.gguf")
+
+    fun cancelDownload() {
+        downloadCancelled = true
+    }
 
     fun getSelectedPreset(): ModelPreset {
         val saved = prefs.getString("selected_model_preset", null)
@@ -62,7 +74,14 @@ class ModelStorage(private val context: Context) {
         prefs.edit().putString("selected_model_preset", preset.name).apply()
     }
 
-    fun setInstalledPreset(preset: ModelPreset?) {
+    fun getInstalledPreset(): ModelPreset? {
+        val saved = prefs.getString("installed_model_preset", null)
+        ModelPreset.entries.firstOrNull { it.name == saved }?.let { return it }
+        val bytes = installedBytes() ?: return null
+        return ModelPreset.entries.firstOrNull { it.bytes == bytes }
+    }
+
+    private fun setInstalledPreset(preset: ModelPreset?) {
         val editor = prefs.edit()
         if (preset == null) editor.remove("installed_model_preset")
         else editor.putString("installed_model_preset", preset.name)
@@ -70,23 +89,31 @@ class ModelStorage(private val context: Context) {
     }
 
     fun getInstalledPresetLabel(): String {
-        val saved = prefs.getString("installed_model_preset", null)
-        ModelPreset.entries.firstOrNull { it.name == saved }?.let {
-            return "Kurulu · ${it.title}"
-        }
         val bytes = installedBytes() ?: return "Kurulu değil"
-        return when (bytes) {
-            ModelPreset.QWEN3_0_6B.bytes -> "Kurulu · ${ModelPreset.QWEN3_0_6B.title}"
-            ModelPreset.QWEN3_1_7B.bytes -> "Kurulu · ${ModelPreset.QWEN3_1_7B.title}"
-            else -> "Kurulu"
-        }
+        val preset = getInstalledPreset()
+        return if (preset != null) "Kurulu · ${preset.title}" else "Kurulu ($bytes bayt)"
     }
 
     fun installedBytes(): Long? = if (activeModelFile.isFile) activeModelFile.length() else null
 
-    fun remove() {
+    fun partialBytes(preset: ModelPreset): Long {
+        val file = File(modelsDir, "${preset.name}.partial")
+        return if (file.isFile && file.length() in 1..preset.bytes) file.length() else 0L
+    }
+
+    /**
+     * Runs an inference block while preventing concurrent model swap or removal.
+     */
+    fun <T> withActiveModelLock(block: (File) -> T): T {
         synchronized(swapLock) {
-            LlamaBridge.abort()
+            check(activeModelFile.isFile) { "Kurulu model dosyası bulunamadı." }
+            return block(activeModelFile)
+        }
+    }
+
+    fun remove() {
+        LlamaBridge.abort()
+        synchronized(swapLock) {
             if (activeModelFile.exists()) activeModelFile.delete()
             setInstalledPreset(null)
         }
@@ -96,6 +123,7 @@ class ModelStorage(private val context: Context) {
         download(ModelPreset.QWEN3_1_7B, onProgress)
 
     fun download(preset: ModelPreset, onProgress: (Float) -> Unit): InstalledModel {
+        downloadCancelled = false
         if (!modelsDir.exists()) modelsDir.mkdirs()
         val partialFile = File(modelsDir, "${preset.name}.partial")
         var existingBytes = if (partialFile.isFile) partialFile.length() else 0L
@@ -120,41 +148,53 @@ class ModelStorage(private val context: Context) {
                 }
             }
             connection.connect()
-            val code = connection.responseCode
-            val append: Boolean
-            when (code) {
-                HttpURLConnection.HTTP_PARTIAL -> {
-                    val contentRange = connection.getHeaderField("Content-Range").orEmpty()
-                    val expectedPrefix = "bytes $existingBytes-"
-                    if (existingBytes <= 0L || !contentRange.startsWith(expectedPrefix)) {
-                        partialFile.delete()
-                        error("Sunucu beklenen byte aralığını döndürmedi. Yeniden deneyin.")
+            try {
+                val code = connection.responseCode
+                val append: Boolean
+                when (code) {
+                    HttpURLConnection.HTTP_PARTIAL -> {
+                        val contentRange = connection.getHeaderField("Content-Range").orEmpty()
+                        val expectedPrefix = "bytes $existingBytes-"
+                        if (existingBytes <= 0L || !contentRange.startsWith(expectedPrefix)) {
+                            partialFile.delete()
+                            error("Sunucu beklenen byte aralığını döndürmedi. Yeniden deneyin.")
+                        }
+                        append = true
                     }
-                    append = true
+                    HttpURLConnection.HTTP_OK -> {
+                        // Server ignored Range header — overwrite cleanly from byte 0.
+                        existingBytes = 0L
+                        append = false
+                    }
+                    else -> error("İndirme başarısız oldu (HTTP $code).")
                 }
-                HttpURLConnection.HTTP_OK -> {
-                    // Server ignored Range header — overwrite cleanly from byte 0.
-                    existingBytes = 0L
-                    append = false
-                }
-                else -> error("İndirme başarısız oldu (HTTP $code).")
-            }
-            onProgress((existingBytes.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
+                onProgress((existingBytes.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
 
-            connection.inputStream.use { input ->
-                FileOutputStream(partialFile, append).use { output ->
-                    val buffer = ByteArray(1 shl 20)
-                    var written = existingBytes
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        output.write(buffer, 0, read)
-                        written += read
-                        onProgress((written.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
+                connection.inputStream.use { input ->
+                    FileOutputStream(partialFile, append).use { output ->
+                        val buffer = ByteArray(1 shl 20)
+                        var written = existingBytes
+                        while (true) {
+                            if (downloadCancelled) {
+                                output.fd.sync()
+                                throw DownloadCancelledException()
+                            }
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            written += read
+                            onProgress((written.toFloat() / preset.bytes.toFloat()).coerceIn(0f, 1f))
+                        }
+                        output.fd.sync()
                     }
-                    output.fd.sync()
                 }
+            } finally {
+                connection.disconnect()
             }
+        }
+
+        if (downloadCancelled) {
+            throw DownloadCancelledException()
         }
 
         if (partialFile.length() != preset.bytes) {
@@ -174,7 +214,7 @@ class ModelStorage(private val context: Context) {
         }
 
         activateAtomically(partialFile, preset)
-        return InstalledModel(bytes = activeModelFile.length(), sha256 = digest)
+        return InstalledModel(bytes = activeModelFile.length(), sha256 = digest, preset = preset)
     }
 
     fun install(sourceUri: Uri, expectedHash: String): InstalledModel {
@@ -226,7 +266,7 @@ class ModelStorage(private val context: Context) {
 
             val matchedPreset = ModelPreset.entries.firstOrNull { it.sha256 == digest }
             activateAtomically(staged, matchedPreset)
-            return InstalledModel(bytes = totalBytes, sha256 = digest)
+            return InstalledModel(bytes = totalBytes, sha256 = digest, preset = matchedPreset)
         } finally {
             if (staged.exists()) staged.delete()
         }
@@ -235,40 +275,44 @@ class ModelStorage(private val context: Context) {
     /**
      * Atomically replaces active.gguf on the same filesystem without deleting
      * the previous valid model first. Aborts any active inference before swap.
+     * Never falls back to a non-atomic move — preserves the previous model on error.
      */
     private fun activateAtomically(stagedFile: File, preset: ModelPreset?) {
+        LlamaBridge.abort()
         synchronized(swapLock) {
-            LlamaBridge.abort()
-            try {
-                Files.move(
-                    stagedFile.toPath(),
-                    activeModelFile.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            } catch (_: Throwable) {
-                Files.move(
-                    stagedFile.toPath(),
-                    activeModelFile.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
-            if (preset != null) {
-                setInstalledPreset(preset)
-            } else {
-                setInstalledPreset(null)
-            }
+            Files.move(
+                stagedFile.toPath(),
+                activeModelFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+            setInstalledPreset(preset)
         }
     }
 
+    /**
+     * Verifies the currently installed model file against its own installed
+     * preset SHA-256 (not the UI-selected preset). If no preset hash is passed
+     * and the file matches a known preset, returns that preset cleanly.
+     */
     fun verifyInstalledModel(expectedHash: String? = null): InstalledModel {
         require(activeModelFile.isFile) { "Kurulu model dosyası bulunamadı." }
         val digest = computeSha256AndValidateMagic(activeModelFile)
-        val normalized = expectedHash?.trim()?.lowercase()
-        if (!normalized.isNullOrEmpty() && normalized.length == 64 && digest != normalized) {
-            error("Dosya, beklenen SHA-256 değeriyle eşleşmiyor.")
+        val installedPreset = getInstalledPreset()
+        val effectiveExpected = expectedHash?.trim()?.lowercase()?.takeIf { it.length == 64 }
+            ?: installedPreset?.sha256
+        if (effectiveExpected != null && digest != effectiveExpected) {
+            error("Kurulu model dosyası beklenen SHA-256 değeriyle eşleşmiyor.")
         }
-        return InstalledModel(bytes = activeModelFile.length(), sha256 = digest)
+        val matchedPreset = ModelPreset.entries.firstOrNull { it.sha256 == digest }
+        if (matchedPreset != null && matchedPreset != installedPreset) {
+            setInstalledPreset(matchedPreset)
+        }
+        return InstalledModel(
+            bytes = activeModelFile.length(),
+            sha256 = digest,
+            preset = matchedPreset ?: installedPreset,
+        )
     }
 
     private fun computeSha256AndValidateMagic(file: File): String {

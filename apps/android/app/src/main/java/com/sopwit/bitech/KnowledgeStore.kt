@@ -203,6 +203,82 @@ class KnowledgeStore(private val context: Context) {
         result
     }
 
+    /**
+     * Loads the full article record (a.body and complete attribution) by ID.
+     * Used by Assistant "Tam metni aç" so the full article is shown rather than
+     * only the matched search passage.
+     */
+    fun article(articleID: Long): Article? = withDatabase { db ->
+        val sql = """
+            SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,
+                   COALESCE(parent.name || ' / ', '') || category.name, s.license, a.record_type, a.category_id
+            FROM articles a
+            JOIN sources s ON s.id = a.source_id
+            JOIN categories category ON category.id = a.category_id
+            LEFT JOIN categories parent ON parent.id = category.parent_id
+            WHERE a.id = ? AND a.review_status = 'editorial'
+              AND (a.risk = 'general' OR a.record_type = 'directory')
+            LIMIT 1
+        """.trimIndent()
+        queryArticles(db, sql, arrayOf(articleID.toString()), passages = false, limit = 1).firstOrNull()
+    }
+
+    /**
+     * Loads offline official institution directory records so EmergencyScreen can
+     * display authoritative institution names, scopes, and URLs even without
+     * approved emergency cards or network access.
+     */
+    fun officialDirectories(): List<Article> = withDatabase { db ->
+        val sql = """
+            SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,
+                   COALESCE(parent.name || ' / ', '') || category.name, s.license, a.record_type, a.category_id
+            FROM articles a
+            JOIN sources s ON s.id = a.source_id
+            JOIN categories category ON category.id = a.category_id
+            LEFT JOIN categories parent ON parent.id = category.parent_id
+            WHERE a.record_type = 'directory' AND a.review_status = 'editorial'
+            ORDER BY a.id
+        """.trimIndent()
+        queryArticles(db, sql, emptyArray(), passages = false, limit = 100)
+    }
+
+    /**
+     * Re-validates candidate passages against the local SQLite database before
+     * passing them to the local LLM for grounded summary generation (parity with
+     * iOS KnowledgeStore.verifiedClaims).
+     */
+    fun verifiedClaims(passages: List<Article>): List<GroundedClaim>? = withDatabase { db ->
+        val verified = mutableListOf<GroundedClaim>()
+        val sql = """
+            SELECT a.id, a.title, c.body, s.publisher, s.revision, s.revision_url,
+                   COALESCE(parent.name || ' / ', '') || category.name, s.license, a.record_type, a.category_id,
+                   c.id, c.section, c.ordinal
+            FROM chunks c
+            JOIN articles a ON a.id = c.article_id
+            JOIN sources s ON s.id = a.source_id
+            JOIN categories category ON category.id = a.category_id
+            LEFT JOIN categories parent ON parent.id = category.parent_id
+            WHERE c.id = ? AND a.id = ? AND a.risk = 'general' AND a.record_type = 'article'
+              AND a.category_id != 'stories' AND a.review_status = 'editorial'
+              AND s.license = 'CC BY-SA 4.0'
+            LIMIT 1
+        """.trimIndent()
+        for (candidate in passages) {
+            val passage = candidate.passage ?: continue
+            val row = queryArticles(
+                db,
+                sql,
+                arrayOf(passage.id.toString(), candidate.articleID.toString()),
+                passages = true,
+                limit = 1,
+            ).firstOrNull() ?: continue
+            if (row.text.isNotBlank() && row.text == candidate.text) {
+                verified.add(GroundedClaim(text = row.text, source = row, excerpt = row.text))
+            }
+        }
+        verified.takeIf { it.isNotEmpty() }
+    }
+
     fun stories(): List<Article> = withDatabase { db ->
         val sql = """
             SELECT a.id, a.title, a.body, s.publisher, s.revision, s.revision_url,

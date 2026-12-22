@@ -11,6 +11,8 @@ object LlamaBridge {
         true
     }.getOrDefault(false)
 
+    private val generationLock = Any()
+
     @Volatile
     private var activePartialListener: ((String) -> Unit)? = null
 
@@ -18,17 +20,19 @@ object LlamaBridge {
         get() = loaded && runCatching { nativeHasEngine() }.getOrDefault(false)
 
     fun abort() {
+        activePartialListener = null
         if (loaded) runCatching { nativeAbort() }
     }
 
     @Suppress("unused") // Invoked from JNI (llama_bridge.cpp)
     private fun onNativePartial(text: String) {
+        val listener = activePartialListener ?: return
         val cleaned = text
             .replace("<think>", "")
             .replace("</think>", "")
             .trim()
         if (cleaned.isNotEmpty()) {
-            activePartialListener?.invoke(cleaned)
+            listener.invoke(cleaned)
         }
     }
 
@@ -39,18 +43,20 @@ object LlamaBridge {
         maxTokens: Int = 768,
         onPartial: ((String) -> Unit)? = null,
     ): String? {
-        if (!isAvailable) return null
-        activePartialListener = onPartial
-        return try {
-            runCatching {
-                nativeGenerate(modelPath, systemPrompt, userPrompt, maxTokens, onPartial != null)
-            }.getOrNull()
-                ?.replace("<think>", "")
-                ?.replace("</think>", "")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-        } finally {
-            activePartialListener = null
+        if (!isAvailable || maxTokens <= 0) return null
+        return synchronized(generationLock) {
+            activePartialListener = onPartial
+            try {
+                runCatching {
+                    nativeGenerate(modelPath, systemPrompt, userPrompt, maxTokens, onPartial != null)
+                }.getOrNull()
+                    ?.replace("<think>", "")
+                    ?.replace("</think>", "")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            } finally {
+                activePartialListener = null
+            }
         }
     }
 

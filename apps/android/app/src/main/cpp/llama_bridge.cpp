@@ -1,14 +1,39 @@
 #include <atomic>
 #include <jni.h>
 #include <string>
+#include <string_view>
+
+#include "utf8_codec.hpp"
 
 #if BITECH_HAS_LLAMA
-#include "llama.h"
+#include <algorithm>
 #include <vector>
+#include "llama.h"
 #endif
 
 namespace {
 std::atomic<bool> g_abort{false};
+
+std::string jstring_to_utf8(JNIEnv* env, jstring jstr) {
+    if (!jstr) return {};
+    const jsize len = env->GetStringLength(jstr);
+    if (len <= 0) return {};
+    const jchar* chars = env->GetStringChars(jstr, nullptr);
+    if (!chars) return {};
+    std::string utf8 = bitech::utf8::from_utf16(
+        std::u16string_view(reinterpret_cast<const char16_t*>(chars), static_cast<std::size_t>(len))
+    );
+    env->ReleaseStringChars(jstr, chars);
+    return utf8;
+}
+
+jstring utf8_to_jstring(JNIEnv* env, std::string_view utf8) {
+    const std::u16string utf16 = bitech::utf8::to_utf16(utf8);
+    return env->NewString(
+        reinterpret_cast<const jchar*>(utf16.data()),
+        static_cast<jsize>(utf16.size())
+    );
+}
 
 #if BITECH_HAS_LLAMA
 bool abort_callback(void* /*data*/) {
@@ -43,6 +68,7 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
 ) {
     g_abort.store(false, std::memory_order_relaxed);
 #if !BITECH_HAS_LLAMA
+    (void)env;
     (void)thiz;
     (void)jModelPath;
     (void)jSystemPrompt;
@@ -51,28 +77,38 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
     (void)emitPartial;
     return nullptr;
 #else
+    if (!jModelPath || !jSystemPrompt || !jUserPrompt || maxTokens <= 0) {
+        return nullptr;
+    }
+
     jmethodID partialMethod = nullptr;
     if (emitPartial == JNI_TRUE) {
         jclass cls = env->GetObjectClass(thiz);
-        partialMethod = env->GetMethodID(cls, "onNativePartial", "(Ljava/lang/String;)V");
+        if (cls) {
+            partialMethod = env->GetMethodID(cls, "onNativePartial", "(Ljava/lang/String;)V");
+            env->DeleteLocalRef(cls);
+        }
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            partialMethod = nullptr;
+        }
     }
-    const char* modelPath = env->GetStringUTFChars(jModelPath, nullptr);
-    const char* systemPrompt = env->GetStringUTFChars(jSystemPrompt, nullptr);
-    const char* userPrompt = env->GetStringUTFChars(jUserPrompt, nullptr);
 
-    std::string prompt = std::string("<|im_start|>system\n") + systemPrompt +
-                         "<|im_end|>\n<|im_start|>user\n" + userPrompt +
-                         "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
+    const std::string modelPath = jstring_to_utf8(env, jModelPath);
+    const std::string systemPrompt = jstring_to_utf8(env, jSystemPrompt);
+    const std::string userPrompt = jstring_to_utf8(env, jUserPrompt);
+    if (modelPath.empty()) {
+        return nullptr;
+    }
+
+    const std::string prompt = std::string("<|im_start|>system\n") + systemPrompt +
+                               "<|im_end|>\n<|im_start|>user\n" + userPrompt +
+                               "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
 
     llama_backend_init();
     llama_model_params mparams = llama_model_default_params();
     mparams.n_gpu_layers = 0;  // Safe CPU default; Vulkan opt-in in Stage 5.
-    llama_model* model = llama_model_load_from_file(modelPath, mparams);
-
-    env->ReleaseStringUTFChars(jModelPath, modelPath);
-    env->ReleaseStringUTFChars(jSystemPrompt, systemPrompt);
-    env->ReleaseStringUTFChars(jUserPrompt, userPrompt);
-
+    llama_model* model = llama_model_load_from_file(modelPath.c_str(), mparams);
     if (!model) {
         return nullptr;
     }
@@ -89,8 +125,8 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
     llama_set_abort_callback(ctx, abort_callback, nullptr);
 
     const llama_vocab* vocab = llama_model_get_vocab(model);
-    std::vector<llama_token> tokens(2048);
-    int n_tokens = llama_tokenize(
+    std::vector<llama_token> tokens(cparams.n_ctx);
+    const int n_tokens = llama_tokenize(
         vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()),
         tokens.data(), static_cast<int32_t>(tokens.size()), false, true
     );
@@ -99,10 +135,10 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
         llama_model_free(model);
         return nullptr;
     }
-    tokens.resize(n_tokens);
+    tokens.resize(static_cast<std::size_t>(n_tokens));
 
-    for (int offset = 0; offset < n_tokens && !g_abort.load(); offset += cparams.n_batch) {
-        int count = std::min(static_cast<int>(cparams.n_batch), n_tokens - offset);
+    for (int offset = 0; offset < n_tokens && !g_abort.load(std::memory_order_relaxed); offset += cparams.n_batch) {
+        const int count = std::min(static_cast<int>(cparams.n_batch), n_tokens - offset);
         if (llama_decode(ctx, llama_batch_get_one(tokens.data() + offset, count)) != 0) {
             llama_free(ctx);
             llama_model_free(model);
@@ -118,17 +154,28 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
     llama_sampler_chain_add(sampler, llama_sampler_init_dist(42));
 
     std::string output;
-    for (int i = 0; i < maxTokens && !g_abort.load(); ++i) {
+    std::size_t lastEmittedLen = 0;
+    for (int i = 0; i < maxTokens && !g_abort.load(std::memory_order_relaxed); ++i) {
         llama_token tok = llama_sampler_sample(sampler, ctx, -1);
         if (llama_vocab_is_eog(vocab, tok)) break;
         char buf[256];
-        int len = llama_token_to_piece(vocab, tok, buf, sizeof(buf), 0, false);
-        if (len > 0) output.append(buf, len);
+        const int len = llama_token_to_piece(vocab, tok, buf, sizeof(buf), 0, false);
+        if (len > 0) output.append(buf, static_cast<std::size_t>(len));
+
         if (partialMethod && (i % 2 == 1) && !output.empty()) {
-            jstring partial = env->NewStringUTF(output.c_str());
-            if (partial) {
-                env->CallVoidMethod(thiz, partialMethod, partial);
-                env->DeleteLocalRef(partial);
+            const std::size_t safeLen = bitech::utf8::valid_prefix_len(output);
+            if (safeLen > lastEmittedLen) {
+                jstring partial = utf8_to_jstring(env, std::string_view(output.data(), safeLen));
+                if (partial) {
+                    env->CallVoidMethod(thiz, partialMethod, partial);
+                    env->DeleteLocalRef(partial);
+                    if (env->ExceptionCheck()) {
+                        env->ExceptionClear();
+                        g_abort.store(true, std::memory_order_relaxed);
+                        break;
+                    }
+                    lastEmittedLen = safeLen;
+                }
             }
         }
         if (llama_decode(ctx, llama_batch_get_one(&tok, 1)) != 0) break;
@@ -137,6 +184,10 @@ Java_com_sopwit_bitech_LlamaBridge_nativeGenerate(
     llama_sampler_free(sampler);
     llama_free(ctx);
     llama_model_free(model);
-    return env->NewStringUTF(output.c_str());
+
+    if (g_abort.load(std::memory_order_relaxed)) {
+        return nullptr;
+    }
+    return utf8_to_jstring(env, output);
 #endif
 }
