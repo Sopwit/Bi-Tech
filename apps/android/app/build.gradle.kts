@@ -12,13 +12,37 @@ android {
         applicationId = "com.sopwit.bitech"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-android-prototype"
+        versionCode = 2
+        versionName = "0.1.1-android-prototype"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val keystorePath = System.getenv("BITECH_KEYSTORE_PATH")
+    val keystorePassword = System.getenv("BITECH_KEYSTORE_PASSWORD")
+    val keyAliasName = System.getenv("BITECH_KEY_ALIAS")
+    val keyPasswordValue = System.getenv("BITECH_KEY_PASSWORD")
+    val hasReleaseSigning = !keystorePath.isNullOrBlank() &&
+        file(keystorePath).isFile &&
+        !keystorePassword.isNullOrBlank() &&
+        !keyAliasName.isNullOrBlank() &&
+        !keyPasswordValue.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePassword
+                keyAlias = keyAliasName
+                keyPassword = keyPasswordValue
+            }
+        }
     }
 
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
